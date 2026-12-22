@@ -42,7 +42,7 @@ function ink(no) { const L = sim.L, l = sim.inkLeft(); $('inkBar').style.width =
 const HELP = { hand: '', draw: 'خطّ يصل بين أرضين يثبت مكانه، والشكل المغلق يصير جسمًا له وزن', write: 'المس المكان الذي تريد أن تظهر فيه الكلمة', erase: 'المس ما صنعته لتمحوه وتستعيد حبره' };
 function setMode(m) { mode = m; stroke = null; View.setPreview(null); if (m !== 'write') closeWord(); document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m)); if (HELP[m]) tip(HELP[m], 6); else if (sim) tip(sim.L.tip, 0); $('stage').style.cursor = m === 'hand' ? 'grab' : 'crosshair'; }
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { audio(); setMode(b.dataset.mode); });
-$('toMap').onclick = () => { if (online) { if (Party.gs && Party.gs.phase !== 'free' && Party.isHost) { Party.act.stop(); return; } quit(); } show('map'); }; $('restart').onclick = $('again').onclick = () => start(idx); $('next').onclick = () => idx + 1 < LEVELS.length ? start(idx + 1) : show('map');
+$('toMap').onclick = () => { if (online) { if (!sim.L.hub) { Party.act.back(); return; } quit(); } show('map'); }; $('restart').onclick = $('again').onclick = () => start(idx); $('next').onclick = () => idx + 1 < LEVELS.length ? start(idx + 1) : show('map');
 $('sound').textContent = prog.mute ? '🔇' : '🔊'; $('sound').onclick = () => { prog.mute = !prog.mute; $('sound').textContent = prog.mute ? '🔇' : '🔊'; save(); };
 
 /* ---------- الكلمات ---------- */
@@ -98,7 +98,7 @@ function tick(now) {
   const t = View.tilt; t.x += ((t.tx || 0) - t.x) * Math.min(1, dt * 3); t.y += ((t.ty || 0) - t.y) * Math.min(1, dt * 3);
   const dir = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0);
   if (down && down.cx != null && ((online ? Party.act.holding() : sim.grabbed) || stroke)) { const e = down.cx / innerWidth, v = e < .1 ? -1 : e > .9 ? 1 : 0; View.view.pan = Math.max(-40, Math.min(40, View.view.pan + v * dt * 9)); }   // الاقتراب من الحافة يحرّك المشهد
-  if (online) { if (Party.act.holding() && down) { const p = View.at(down.cx ?? down.x, down.cy ?? down.y); Party.act.move(p.x, p.y); } const ev = Party.tick(dt, dir); if (!Party.sim) return; if (Party.sim !== sim) { sim = Party.sim; stroke = null; View.setPreview(null); } events(ev); View.frame(dt); Party.overlay(dt); if (!stroke) ink(); if (tipT > 0 && (tipT -= dt) <= 0) $('tip').classList.add('off'); return; }
+  if (online) { if (Party.act.holding() && down) { const p = View.at(down.cx ?? down.x, down.cy ?? down.y); Party.act.move(p.x, p.y); } const ev = Party.tick(dt, dir); if (!Party.sim) return; if (Party.sim !== sim) { sim = Party.sim; stroke = null; View.setPreview(null); } events(ev); View.frame(dt); Party.overlay(dt); roam(dt); if (!stroke) ink(); if (tipT > 0 && (tipT -= dt) <= 0) $('tip').classList.add('off'); return; }
   sim.key = dir;
   if (sim.grabbed && down && down.cx != null) { const p = View.at(down.cx, down.cy); sim.moveGrab(p.x, p.y); }
   acc += dt * (stroke || wordAt ? .1 : 1); let n = 0; while (acc >= Sim.DT && n++ < 4) { sim.step(); acc -= Sim.DT; } if (n > 4) acc = 0; events(); View.frame(dt);
@@ -107,16 +107,39 @@ function tick(now) {
   if (overT < 0) { overT += dt; if (overT >= 0) start(idx); } else if (overT > 0) { overT -= dt; if (overT <= 0) { overT = 0; $('over').classList.add('on'); } }
 }
 /* ---------- العالم المشترك ---------- */
-function quit() { online = false; Party.leave(); sim = null; keys.clear(); down = null; history.replaceState(null, '', location.pathname + (Net.LOCAL ? '?local' : '')); start(0, true); }
+function quit() { online = false; document.body.classList.remove('ingame'); $('pro').classList.remove('on'); $('atlasBox').classList.remove('on'); $('near').classList.remove('on'); nearG = null; Party.leave(); sim = null; keys.clear(); down = null; history.replaceState(null, '', location.pathname + (Net.LOCAL ? '?local' : '')); start(0, true); }
 function gate(err = '') { online = false; if (!sim || sim.multi) start(0, true); show('gate'); $('gErr').textContent = err; }
 function talk() { if (!sim || !sim.p) return; setMode('write'); const q = sim.p.body.getPosition(); openWord({ x: q.x + sim.p.face * 2, y: q.y + 1.5 }); }
+let proNow = null, proKey = '', nearG = null, atlasT = 0;
+function pals() { const b = $('pals'); b.innerHTML = ''; for (const c of Party.meta.values()) { if (c.pid === Party.me) continue; const e = document.createElement('button'); e.textContent = ((Party.uni || {}).away || []).includes(c.pid) ? `🎮 ${c.name}` : `👤 ${c.name}`; e.onclick = () => { $('atlasBox').classList.remove('on'); Party.act.to(c.pid); }; b.append(e); } }
+function atlas() {
+  const L = ARENAS.world, sp = $('spots'), y = v => 52 - v * 1.9; if (!sp.childElementCount) L.places.forEach((p, i) => { const b = document.createElement('button'); b.textContent = `${p.i} ${p.n}`; b.onclick = () => { $('atlasBox').classList.remove('on'); Party.act.go(i); }; sp.append(b); });
+  $('strip').innerHTML = `<svg viewBox="0 0 ${L.w} 62" preserveAspectRatio="none">${L.g.map(g => `<rect x="${g[0]}" y="${y(g[1])}" width="${g[2]}" height="${g[1] ? 2.4 : 14}" fill="#1b1236"/>`).join('')}${L.water.map(g => `<rect x="${g[0]}" y="54" width="${g[1]}" height="10" fill="#4a93f5"/>`).join('')}</svg>`;
+  for (const p of sim.ps) { const e = document.createElement('i'); e.title = p.name; e.dataset.p = p.id; if (p === sim.p) e.className = 'me'; $('strip').append(e); } pals(); dots(); $('atlasBox').classList.add('on');
+}
+function dots() { for (const e of $('strip').querySelectorAll('i')) { const p = sim.ps.find(p => p.id == e.dataset.p); if (!p) { e.remove(); continue; } const c = p.body.getPosition(); e.style.left = c.x / sim.L.w * 100 + '%'; e.style.top = Math.max(12, 52 - (c.y - .8) * 1.9) + 'px'; } }
+function roam(dt) {                              // قرب البوّابات يظهر زرّ الاقتراح
+  if (!sim.L.hub || !sim.p) return; const c = sim.p.body.getPosition(), g = c.y < 3 && !proNow && !(Party.uni && Party.uni.g) ? sim.L.gates.find(g => Math.abs(g[1] - c.x) < 2.2) : null, k = g ? g[0] : null; if (k !== nearG) { nearG = k; $('near').classList.toggle('on', !!k); if (k) $('near').textContent = `${GAMES[k].icon} اقترح: ${GAMES[k].name}`; }
+  if ((atlasT += dt) > .25) { atlasT = 0; if ($('atlasBox').classList.contains('on')) dots(); }
+}
+$('near').onclick = () => { audio(); if (nearG) Party.act.propose(nearG); }; $('atlas').onclick = atlas; $('aClose').onclick = () => $('atlasBox').classList.remove('on');
+$('proY').onclick = () => { audio(); Party.act.vote(true); }; $('proN').onclick = () => Party.act.vote(false); $('proGo').onclick = () => Party.act.now();
 Party.hooks = {
   tip: s => tip(s), gate, sound: k => SFX[k] && SFX[k]({}),
   entered: c => { $('wCode').textContent = c; const u = new URL(location.href); u.searchParams.set('w', c); history.replaceState(null, '', u); },
-  arena: L => { online = true; sim = Party.sim || sim; down = stroke = null; $('gamesBox').classList.remove('on'); $('over').classList.remove('on'); show('play'); setMode('hand'); tip(L.tip, 8); const t = $('title'); t.textContent = L.name; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); },
-  free: (f, n) => { $('gamesP').textContent = f ? (n < 2 ? 'ادعُ صديقًا لتفتح كلّ الألعاب' : 'اختر، وسينتقل الجميع معًا') : 'هناك لعبة جارية الآن'; $('glist').querySelectorAll('button').forEach(b => b.disabled = !f || n < GAMES[b.dataset.g].min); },
+  arena: L => { online = true; document.body.classList.toggle('ingame', !L.hub); for (const k of ['atlasBox', 'near']) $(k).classList.remove('on'); sim = Party.sim || sim; down = stroke = null; $('gamesBox').classList.remove('on'); $('over').classList.remove('on'); show('play'); setMode('hand'); tip(L.tip, 8); const t = $('title'); t.textContent = L.name; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); },
+  free: () => {},
+  uni: u => { $('gamesP').textContent = u.g ? `لعبة جارية الآن: ${GAMES[u.g].name}` : u.n - u.away.length < 2 ? 'ادعُ صديقًا لتفتح كلّ الألعاب' : 'اقترح لعبة، ولن يدخلها إلا من وافق'; $('glist').querySelectorAll('button').forEach(b => b.disabled = !!u.g || u.n - u.away.length < GAMES[b.dataset.g].min); pals(); },
+  stars: (n, all) => { $('starN').textContent = `⭐ ${n}/${all}`; },
+  pro: (P, s, me) => {                          // بطاقة الاتّفاق
+    proNow = P; $('pro').classList.toggle('on', !!P && !(sim && sim.multi && !sim.L.hub)); if (s) tip(s, 4); if (!P) return; const G = GAMES[P.g], go = P.phase === 'go', yes = P.yes.includes(me);
+    $('proT').textContent = go ? `${G.icon} ${G.name} تبدأ بعد ${P.left}` : P.by === me ? `${G.icon} اقترحت: ${G.name} (${P.left})` : `${G.icon} ${Party.names(P.by)} يقترح: ${G.name} (${P.left})`;
+    const w = $('proW'), away = (Party.uni || {}).away || []; w.innerHTML = ''; for (const c of Party.meta.values()) { if (away.includes(c.pid)) continue; const e = document.createElement('span'); e.className = P.yes.includes(c.pid) ? 'y' : P.no.includes(c.pid) ? 'n' : ''; e.textContent = (e.className === 'y' ? '✓ ' : '') + c.name; w.append(e); }
+    $('proY').hidden = yes; $('proN').hidden = P.no.includes(me); $('proN').textContent = yes ? (P.by === me && P.yes.length < 2 ? 'ألغِ الاقتراح' : 'تراجعت') : 'ليس الآن'; $('proGo').hidden = go || P.by !== me || P.yes.length < P.min;
+    const k = P.g + P.by; if (k !== proKey) { proKey = k; SFX.take && SFX.take({}); }
+  },
 };
-for (const g in GAMES) { const G = GAMES[g], b = document.createElement('button'); b.dataset.g = g; b.innerHTML = `<span>${G.icon}</span><b>${G.name}</b><small>${G.desc}</small>`; b.onclick = () => { $('gamesBox').classList.remove('on'); Party.act.start(g); }; $('glist').append(b); }
+for (const g in GAMES) { const G = GAMES[g], b = document.createElement('button'); b.dataset.g = g; b.innerHTML = `<span>${G.icon}</span><b>${G.name}</b><small>${G.desc}</small>`; b.onclick = () => { $('gamesBox').classList.remove('on'); Party.act.propose(g); }; $('glist').append(b); }
 Party.EMO.forEach((e, i) => { const b = document.createElement('button'); b.textContent = e; b.onclick = () => { Party.act.emo(i); $('emos').classList.remove('on'); }; $('emos').append(b); });
 $('games').onclick = () => $('gamesBox').classList.add('on'); $('gClose').onclick = () => $('gamesBox').classList.remove('on'); $('aEmo').onclick = () => $('emos').classList.toggle('on'); $('aSay').onclick = talk;
 $('aJump').onpointerdown = e => { e.preventDefault(); audio(); Party.act.jump(); }; $('aShove').onpointerdown = e => { e.preventDefault(); audio(); Party.act.shove(); };

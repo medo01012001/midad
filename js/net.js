@@ -160,6 +160,11 @@
       const now = performance.now();
       if (rel && now - (this.lr || 0) > 78) { this.lr = now; this.rel.send('s', { d: b64(buf) }); }
     }
+    snapTo(cids, buf) {                            // صورة لمن هم في ذلك المكان فقط
+      let rel = false; const k = new DataView(buf).getUint8(4), now = performance.now(), L = this.lt || (this.lt = {});
+      for (const c of cids) { const p = this.peers.get(c); if (!p || !p.ok) continue; if (p.relay) rel = true; else if (p.s.readyState === 'open' && p.s.bufferedAmount < 4000) p.s.send(buf); }
+      if (rel && now - (L[k] || 0) > 78) { L[k] = now; this.rel.send('s', { d: b64(buf) }); }
+    }
     beat() {
       const now = performance.now(), gap = now - (this.lb || now);
       this.lb = now;

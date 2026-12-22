@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rakkas&family=Readex+Pro:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <canvas id="stage"></canvas>
@@ -59,7 +59,7 @@
 <section class="screen" id="gate">
   <div class="sheet">
     <h1>العالم المشترك</h1>
-    <p>ساحة واحدة تجمع رسوماتكم. تمشّوا معًا، ارسموا معًا، والعبوا ضدّ بعضكم.</p>
+    <p>عالم واسع مفتوح: قرية وبحيرة وجبل وغابة. تجوّلوا فيه معًا، ومتى اتّفقتم على لعبة دخلتموها.</p>
     <button class="btn main big" id="gNew">اصنع عالمًا جديدًا</button>
     <form id="gForm"><label for="gCode">أو ادخل عالم صديقك برمزه</label><div class="join"><input id="gCode" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" dir="ltr" placeholder="ABCD"><button class="btn">ادخل</button></div></form>
     <div class="err" id="gErr" role="alert"></div>
@@ -71,9 +71,12 @@
 <section class="screen" id="play">
   <div id="tags"></div>
   <div class="banner" id="banner"></div>
+  <div class="chip on-only" id="starN"></div>
+  <button class="btn main near" id="near"></button>
+  <div class="pro" id="pro" role="status"><b id="proT"></b><div class="who" id="proW"></div><div class="row"><button class="btn main small" id="proY">موافق</button><button class="btn small" id="proN">ليس الآن</button><button class="btn main small" id="proGo">ابدأ الآن</button></div></div>
   <div class="toast" id="toast" role="status"></div>
   <div class="top">
-    <div class="tl"><button class="tool" id="toMap" aria-label="المراحل" title="المراحل">☰</button><button class="tool" id="restart" aria-label="إعادة" title="إعادة">↻</button><button class="tool on-only" id="games" aria-label="الألعاب الجماعيّة" title="الألعاب الجماعيّة">🏆</button><button class="tool" id="sound" aria-label="الصوت" title="الصوت">🔊</button></div>
+    <div class="tl"><button class="tool" id="toMap" aria-label="المراحل" title="المراحل">☰</button><button class="tool" id="restart" aria-label="إعادة" title="إعادة">↻</button><button class="tool on-only" id="games" aria-label="الألعاب الجماعيّة" title="الألعاب الجماعيّة">🏆</button><button class="tool on-only" id="atlas" aria-label="خريطة العالم" title="خريطة العالم">🗺️</button><button class="tool" id="sound" aria-label="الصوت" title="الصوت">🔊</button></div>
     <button class="btn small on-only" id="invite" title="انسخ رابط الدعوة"><b id="wCode" dir="ltr"></b><span>👥 <i id="wCount">1</i></span></button><div class="ink" id="inkBox"><span>الحبر</span><div><i id="inkBar"></i><u id="inkPar"></u></div><b id="inkNum"></b></div>
   </div>
   <div class="title" id="title"></div>
@@ -87,21 +90,22 @@
     <button data-mode="erase"><span>🧽</span>الممحاة</button>
   </nav>
   <div class="over" id="gamesBox"><div class="sheet"><h2>ألعاب جماعيّة</h2><p id="gamesP"></p><div class="glist" id="glist"></div><button class="btn small mid" id="gClose">إغلاق</button></div></div>
+  <div class="over" id="atlasBox"><div class="sheet"><h2>خريطة العالم</h2><div class="strip" id="strip"></div><p>المس مكانًا أو صديقًا لتنتقل إليه</p><div class="spots" id="spots"></div><div class="spots" id="pals"></div><button class="btn small mid" id="aClose">إغلاق</button></div></div>
   <div class="over" id="over"><div class="sheet"><h1 id="overT"></h1><div class="dots" id="overDots"></div><p id="overP"></p><div class="row"><button class="btn main" id="next">المرحلة التالية</button><button class="btn" id="again">إعادة المحاولة</button></div></div></div>
 </section>
 
 <script src="lib/three.min.js"></script>
 <script src="lib/planck.min.js"></script>
-<script src="js/sim.js?v=7"></script>
-<script src="js/words.js?v=7"></script>
-<script src="js/levels.js?v=7"></script>
-<script src="js/render.js?v=7"></script>
-<script src="js/avatar.js?v=7"></script>
-<script src="js/config.js?v=7"></script>
-<script src="js/net.js?v=7"></script>
-<script src="js/arenas.js?v=7"></script>
-<script src="js/world.js?v=7"></script>
-<script src="js/party.js?v=7"></script>
-<script src="js/main.js?v=7"></script>
+<script src="js/sim.js?v=10"></script>
+<script src="js/words.js?v=10"></script>
+<script src="js/levels.js?v=10"></script>
+<script src="js/render.js?v=10"></script>
+<script src="js/avatar.js?v=10"></script>
+<script src="js/config.js?v=10"></script>
+<script src="js/net.js?v=10"></script>
+<script src="js/arenas.js?v=10"></script>
+<script src="js/world.js?v=10"></script>
+<script src="js/party.js?v=10"></script>
+<script src="js/main.js?v=10"></script>
 </body>
 </html>

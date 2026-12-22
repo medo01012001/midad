@@ -77,6 +77,8 @@ class Sim {
     if (!this.multi) this.p = this.addPlayer(0, level.start[0], level.start[1]);
     this.rains = (level.rain || []).map(r => ({ ...r, t: .5, n: 0 }));
     w.on('begin-contact', c => this.begin(c));
+    // في العالم المفتوح يمرّ اللاعبون بعضهم بجانب بعض، لكن يمكن الوقوف على رأس صديق
+    if (level.hub) w.on('pre-solve', c => { const A = c.getFixtureA().getBody(), B = c.getFixtureB().getBody(), a = A.getUserData(), b = B.getUserData(); if (a && b && a.isPlayer && b.isPlayer && Math.abs(A.getPosition().y - B.getPosition().y) < 1.35) c.setEnabled(false); });
   }
   addPlayer(pid, x, y) {
     const p = { isPlayer: true, id: pid, face: 1, ground: null, climbing: false, hop: 0, stuck: 0, balloon: null, umbrella: null, keyObj: null, key: 0, target: null, dead: false, deadT: 0, grabbed: null, inkUsed: 0, spawn: [x, y] };
@@ -376,14 +378,14 @@ class Sim {
     const cap = (x, y, k) => { const l = Math.hypot(x, y); return l > k ? [x * k / l, y * k / l] : [x, y]; };
     if (gn && p.hop <= 0) {
       const gv = gb.getLinearVelocityFromWorldPoint(gp), ice = p.ground && p.ground.mat === 'ice' && p.ground.kind === 'ice';
-      const sp = dir * P.speed; b.setGravityScale(0);
+      const sp = dir * (this.L.speed || P.speed); b.setGravityScale(0);
       const [fx, fy] = cap((sp * gn.y + gv.x - v.x) / dt, (-sp * gn.x + gv.y - v.y) / dt, ice ? 8 : 48);
       b.applyForceToCenter(V(m * (fx - gn.x * 3), m * (fy - gn.y * 3)), true);
       if (gb.isDynamic()) gb.applyForce(V(0, -m * G), gp, true);
       if (dir && wall) {                        // قفزة صغيرة فوق العوائق المنخفضة
-        let h = 0, free = false;
-        for (let k = .1; k < 1.05; k += .1) if (this.ray(pos.x, feet + k, pos.x + dir * .75, feet + k)) h = k + .1;
-        free = h > 0 && h < 1.02 && !this.ray(pos.x, feet + h + .3, pos.x + dir * .75, feet + h + .3) && !this.ray(pos.x, feet + h + 1.2, pos.x + dir * .75, feet + h + 1.2);
+        let h = 0, free = false; const H = this.L.hop || 1.02;
+        for (let k = .1; k < H + .03; k += .1) if (this.ray(pos.x, feet + k, pos.x + dir * .75, feet + k)) h = k + .1;
+        free = h > 0 && h < H + (H > 1.02 ? .1 : 0) && !this.ray(pos.x, feet + h + .3, pos.x + dir * .75, feet + h + .3) && !this.ray(pos.x, feet + h + 1.2, pos.x + dir * .75, feet + h + 1.2);
         if (free) { b.setLinearVelocity(V(v.x, Math.sqrt(2 * G * (h + .3)))); b.setGravityScale(1); p.hop = .15; this.emit('hop'); }
       }
       p.stuck = dir && Math.abs(v.x) < .4 ? p.stuck + dt : 0;
@@ -391,7 +393,7 @@ class Sim {
     } else {
       b.setGravityScale(1);
       if (v.y > 6 && p.wish != null) { if (this.t - p.wishT < 15 && p.target === null) p.target = p.wish; p.wish = null; } // قُذف إلى الأعلى: يُكمل نحو هدفه
-      const f = Math.max(-26, Math.min(26, (dir * P.speed - v.x) * 14)); b.applyForceToCenter(V(m * f, 0), true);
+      const f = Math.max(-26, Math.min(26, (dir * (this.L.speed || P.speed) - v.x) * 14)); b.applyForceToCenter(V(m * f, 0), true);
       if (p.umbrella && v.y < -2.6) b.setLinearVelocity(V(v.x, -2.6));
       if (v.y < -.1) p.fall = Math.max(p.fall || 0, -v.y);
     }
@@ -459,7 +461,7 @@ class Sim {
     for (const o of this.objs.slice()) {
       if (o.gone) continue; const q = o.body.getPosition();
       o.life -= dt; if (o.life <= 0) { this.remove(o, 'fade'); continue; }
-      if (q.y < -12 || q.y > 30) { this.remove(o, 'out'); continue; }
+      if (q.y < -12 || q.y > 38) { this.remove(o, 'out'); continue; }
       if (o.trap && live.some(l => l.q.x > o.trap[0] && l.q.x < o.trap[1])) { o.trap = null; o.body.setType('dynamic'); o.body.setAwake(true); this.emit('crack', { x: q.x, y: q.y }); }
       if (o.burn) { o.burn -= dt; if (o.burn <= 0) { this.remove(o, 'burn'); continue; } if (o.burn < 1) for (const z of this.objs) if (z !== o && !z.burn && !z.noBurn && FLAMMABLE[z.mat] && this.touching(o, z)) { z.burn = 1.6; this.emit('ignite', { o: z }); } }
       if (o.kind === 'bomb') { o.fuse -= dt; if (o.fuse <= 0) { this.explode(o); continue; } }

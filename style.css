@@ -91,3 +91,17 @@ input[type=text]{width:100%;font-size:22px;padding:10px 16px;border:3px solid va
 .online .tip{top:158px;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:min(88%,560px);transition:opacity .4s} .online .tip.off{opacity:0}
 @media(max-width:860px) and (min-height:481px){.acts{bottom:calc(150px + env(safe-area-inset-bottom))}}
 @media(max-height:480px){.online .tip{top:104px}.banner{top:58px}}
+
+/* العالم المفتوح والاتّفاق على اللعب */
+.ingame #games,.ingame #atlas,.ingame #starN{display:none!important}
+.chip{position:absolute;left:12px;top:72px;background:var(--paper);border:3px solid var(--ink);border-radius:var(--torn);padding:1px 12px;font-weight:700;font-size:14px;direction:ltr}
+.near{position:absolute;left:50%;top:60%;transform:translateX(-50%);display:none;font-size:16px;white-space:nowrap} .near.on{display:block}
+.pro{position:absolute;top:70px;left:50%;transform:translateX(-50%);display:none;width:min(92%,400px);background:var(--paper);border:3px solid var(--ink);border-radius:var(--torn);padding:10px 16px;text-align:center;z-index:3} .pro.on{display:block} .pro>b{font:400 23px 'Rakkas',serif}
+.pro .who{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin:7px 0} .pro .who span{border:2px solid var(--ink);border-radius:var(--torn);padding:0 8px;font-size:13px;background:#fff} .pro .who .y{background:#9df0c6} .pro .who .n{opacity:.5;text-decoration:line-through}
+.pro .row{display:flex;gap:8px;justify-content:center} .pro .row [hidden]{display:none}
+.strip{position:relative;height:62px;border:3px solid var(--ink);border-radius:var(--torn);direction:ltr;margin:8px 0;overflow:hidden;background:linear-gradient(90deg,#ff9f92 0 36%,#6fd0d6 40% 69%,#4b4470 73% 82%,#a02a55 86%)}
+.strip svg{position:absolute;inset:0;width:100%;height:100%} .strip i{position:absolute;width:13px;height:13px;margin:-13px 0 0 -6px;border-radius:50%;border:2px solid var(--ink);background:#fff;transition:left .3s,top .3s} .strip i.me{background:var(--rose);z-index:1;width:16px;height:16px}
+.spots{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-bottom:9px} .spots button{border:2px solid var(--ink);border-radius:var(--torn);background:#fff;padding:6px 12px;font-weight:600;font-size:14px;cursor:pointer} .spots button:hover{background:var(--sun)} #pals button{background:#e6dcff}
+@media(max-width:560px){.chip{top:62px}.pro{top:108px}.online .tool{width:38px;height:38px}}
+.banner.on{width:max-content}
+.ingame .tip{top:176px!important}

@@ -1,29 +1,35 @@
-// node test/world.js — لاعبون آليّون في العالم المشترك، مع مرآة تستقبل كلّ شيء كما تستقبله الشبكة
-const { World, Mirror } = require('../js/world.js'), assert = require('assert');
-let mir = null, cards = [], bytes = 0; const wire = d => JSON.parse(JSON.stringify(d));
-const recv = d => { d = wire(d); bytes += JSON.stringify(d).length; if (d.t === 'arena') { mir = new Mirror(d.key, d.n); cards.forEach(c => mir.addPlayer(c)); mir.p = mir.ps[0]; } if (d.t === 'join') { if (!cards.some(c => c.pid === d.p.pid)) cards.push(d.p); mir && mir.addPlayer(d.p); } if (d.t === 'left') cards = cards.filter(c => c.pid !== d.pid); if (d.t === 'objs') d.l.forEach(o => mir.addObj(o)); if (d.t === 'ev') d.l.forEach(e => mir.event(e)); };
-let now = 0; const W = new World({ all: recv, one: (p, d) => p === 1 && recv(d), snap: b => { bytes += b.byteLength; mir && mir.snap(b, now); } });
-const A = W.join('a', 'أحمد', null), B = W.join('b', 'سلمى<b>', 'javascript:alert(1)'); assert.equal(B.av, null); assert.equal(B.name, 'سلمىb');
-const run = (s, f) => { for (let i = 0; i < s * 60; i++) { now += 1000 / 60; f && f(); W.tick(1 / 60); mir.tick(1 / 60, now); mir.events.length = 0; } };
-const X = q => q.p.body.getPosition().x, go = (q, x) => { q.p.target = x; }, F = q => q.p.body.getPosition().y - .8;
-run(1); W.command(1, { t: 'word', k: 'box', x: 10, y: 5 }); W.command(2, { t: 'draw', p: [[22.7, .1], [25, .4], [28.3, .1]] }); W.command(1, { t: 'word', k: 'zzz', x: NaN, y: 0 }); W.command(1, { t: 'draw', p: 'bad' }); run(2);
-assert.equal(mir.objs.length, W.sim.objs.length, 'المرآة تطابق'); for (const o of W.sim.objs) { const m = mir.map.get(o.id), p = o.body.getPosition(); assert(Math.hypot(m.body.x - p.x, m.body.y - p.y) < .5, 'موضع ' + o.kind); }
-// حمل صديق
-const b0 = B.p.body.getPosition(); W.command(1, { t: 'grab', x: b0.x, y: b0.y }); assert(A.p.grabbed); for (let i = 0; i < 60; i++) { W.input(1, [0, 0, 0, b0.x, 5, NaN]); W.tick(1 / 60); now += 16.7; } assert(F(B) > 2, 'رُفع'); W.command(1, { t: 'rel' }); run(1.5); assert(!B.p.dead);
-// دفع
-W.sim.place(A.p, 5, 0); W.sim.place(B.p, 5.9, 0); run(.3); A.p.face = 1; W.input(1, [0, 0, 1]); run(1); assert(X(B) > 7, 'دُفع ' + X(B));
-// تعاون
-W.command(1, { t: 'start', g: 'coop' }); run(5.2); assert.equal(W.key, 'coop1');
-go(A, 8); run(3); go(B, 16.5); run(5); assert(X(B) > 15, 'عبر B'); go(A, 19); run(5); assert(X(A) > 18, 'عبر A ' + X(A)); go(B, 26); run(4); assert(X(B) > 25); go(A, 31); run(5); go(B, 31); run(3); assert.equal(W.key, 'coop2', 'المرحلة 2');
-go(A, 11); run(4); go(B, 9.4); run(3.5); // B يصعد على رأس A
-W.sim.place(B.p, X(A) - 1.6, 0); run(.3); W.sim.jump(B.p); B.p.key = 1; run(3, () => { if (F(B) > 1.5 && Math.abs(X(B) - X(A)) < .25) B.p.key = 0; }); assert(F(B) > 1.4, 'على الرأس ' + F(B)); B.p.key = 1; W.sim.jump(B.p); run(1.1); B.p.key = 0; run(.6); assert(X(B) > 13, 'تجاوز البوّابة ' + X(B)); go(B, 16); run(2); go(A, 15); run(3); assert(X(A) > 13.2, 'فُتحت'); console.log('coop1+tower OK');
-W.home(); run(1);
-// كرة القدم
-W.command(2, { t: 'start', g: 'ball' }); run(5.3); assert.equal(W.key, 'ball'); { const b = W.sim.objs.find(o => o.kind === 'ball'); b.body.setTransform({ x: 26.6, y: 1 }, 0); } run(.3); assert.deepEqual(W.goals, [1, 0]); run(160); assert.equal(W.phase, 'free'); console.log('ball OK', W.cups);
-// نجاة
-W.command(2, { t: 'start', g: 'rain' }); run(5.3); let t = 0; while (W.phase === 'play' && t < 125) { run(1); t++; } console.log('rain ended after', t, 's:', W.gs.text); run(7);
-// سباق وملك
-W.command(1, { t: 'start', g: 'race' }); run(5.3); assert.equal(W.key, 'race'); W.sim.place(A.p, 91.5, 0); go(A, 93); run(2); assert(A.done); W.sim.place(B.p, 91.5, 0); go(B, 93); run(2); assert.equal(W.phase, 'end'); console.log(W.gs.text); run(7);
-W.command(1, { t: 'start', g: 'king' }); run(5.3); W.sim.place(A.p, 13, 3.3); run(21); assert.equal(W.phase, 'end'); console.log(W.gs.text); run(7);
-W.leave(2); run(1); assert.equal(W.pl.size, 1); assert.equal(W.sim.ps.length, 1);
-bytes = 0; run(10); console.log('plaza idle KB/s', (bytes / 10240).toFixed(2)); console.log('ALL OK');
+// node test/world.js [world|games] — لاعبون آليّون في الكون المشترك، مع مرآة عند كلّ ضيف كما في الشبكة
+const { Universe, Mirror } = require('../js/world.js'), { ARENAS } = require('../js/arenas.js'), assert = require('assert'); const part = process.argv[2];
+let now = 0, bytes = 0; const cl = {}; const mk = id => cl[id] = { meta: new Map(), mir: null, mem: [], tips: [], pro: null };
+const recv = (id, d0) => { const c = cl[id], s = JSON.stringify(d0), d = JSON.parse(s); if (id !== 'h') bytes += s.length; if (d.t === 'join') c.meta.set(d.p.pid, d.p); if (d.t === 'left') c.meta.delete(d.pid); if (d.t === 'you') c.pid = d.pid; if (d.t === 'mem') c.mem = d.l; if (d.t === 'tip') c.tips.push(d.s); if (d.t === 'pro') c.pro = d.p; if (d.t === 'gs') c.gs = d; if (d.t === 'uni') c.uni = d; if (d.t === 'star') c.star = d; const M = c.mir; if (d.t === 'arena') { c.mir = new Mirror(d.key, d.n); c.mem.forEach(i => c.mir.addPlayer(c.meta.get(i))); } if (d.t === 'objs') d.l.forEach(o => M.addObj(o)); if (d.t === 'ev') d.l.forEach(e => M.event(e)); if (d.t === 'in') M.addPlayer(c.meta.get(d.pid)); if (d.t === 'out') M.ps = M.ps.filter(p => p.id !== d.pid); };
+['h', 'b', 'c'].forEach(mk);
+const U = new Universe({ local: d => recv('h', d), send: recv, snap: (ids, b) => ids.forEach(i => { if (i === 'h') return; bytes += b.byteLength; cl[i].mir.snap(b, now); }) }, 'h');
+const A = U.join('h', 'أحمد', null), B = U.join('b', 'سلمى<b>', 'javascript:alert(1)'), C = U.join('c', 'نور', null); assert.equal(B.av, null); assert.equal(B.name, 'سلمىb');
+const run = (s, f) => { for (let i = 0; i < s * 60; i++) { now += 1000 / 60; if (f && f()) return; U.tick(1 / 60); for (const k of ['b', 'c']) { cl[k].mir.tick(1 / 60, now); cl[k].mir.events.length = 0; } } };
+const X = q => q.p.body.getPosition().x, F = q => q.p.body.getPosition().y - .8, go = (q, x) => { q.p.target = x; }, put = (q, x, y = 0) => q.world.sim.place(q.p, x, y);
+const same = (id, w) => { const m = cl[id].mir; assert.equal(m.objs.length, w.sim.objs.length, 'عدد الأشياء'); assert.deepEqual(m.ps.map(p => p.id).sort(), [...w.pl.keys()].sort(), 'اللاعبون'); for (const o of w.sim.objs) { const p = o.body.getPosition(), g = m.map.get(o.id).body; assert(Math.hypot(g.x - p.x, g.y - p.y) < .7, 'موضع ' + o.kind); } };
+const play = (g, no = []) => { U.command(A.pid, { t: 'pro', g }); for (const q of [B, C]) U.command(q.pid, { t: 'vote', v: !no.includes(q) }); run(4.3); assert(U.match, 'بدأت ' + g); };
+if (part !== 'games') {
+  run(1); assert.equal(U.hub.sim.L.w, 312); U.command(1, { t: 'word', k: 'box', x: 1.5, y: 5 }); U.command(2, { t: 'draw', p: [[123.7, .1], [130, .4], [136.3, .1]] }); U.command(1, { t: 'draw', p: 'bad' }); U.command(1, { t: 'word', k: 'zz', x: NaN, y: 0 }); run(2); same('b', U.hub); same('c', U.hub);
+  bytes = 0; run(6); console.log('KB/s لكلّ ضيف', (bytes / 2 / 6144).toFixed(1));
+  // حمل ودفع
+  put(A, 28); put(B, 29); run(.4); const b0 = B.p.body.getPosition().clone(); U.command(1, { t: 'grab', x: b0.x, y: b0.y }); assert(A.p.grabbed); run(1, () => { U.input(1, [0, 0, 0, b0.x, 5, NaN]); }); assert(F(B) > 2, 'رُفع'); U.command(1, { t: 'rel' }); run(1.5); put(A, 36); put(B, 36.9); run(.3); A.p.face = 1; U.input(1, [0, 0, 1]); run(1); assert(X(B) > 38, 'دُفع');
+  // السفر والنجوم والموت
+  U.command(3, { t: 'go', i: 4 }); run(.5); assert(F(C) > 9.5, 'القمّة'); U.command(2, { t: 'to', pid: 3 }); run(.5); assert(Math.abs(X(B) - X(C)) < 2); put(C, 1.4); run(.3); assert.equal(cl.b.star.n, 1); put(C, 130, -.5); run(3); assert(!C.p.dead && Math.abs(X(C) - 120) < 3, 'عاد إلى البحيرة ' + X(C));
+  // المشي من أوّل العالم إلى آخره (جسور مرسومة فوق الماء، والمخلوقات تُتجنّب بالمنصّة)
+  const draw = (x1, x2) => { C.p.inkUsed = 0; const p = []; for (let i = 0; i <= 20; i++) p.push([x1 + (x2 - x1) * i / 20, .1]); const r = U.hub.command(C.pid, { t: 'draw', p }); assert(r.ok, r.msg); };
+  put(C, 7); let stuck = 0; for (const [a, b] of [[123.7, 136.3], [140.7, 152.3], [273.7, 284.3]]) draw(a, b); let lx = 7, seen = 0; C.p.key = 1; run(110, () => { const x = X(C); if (C.p.dead) { console.log('مات عند', x.toFixed(1), C.p.dead); return true; } if (x > lx + .3) { lx = x; stuck = 0; } else if (++stuck % 60 === 0 && stuck < 500) U.hub.sim.jump(C.p); else if (stuck > 560) { console.log('علق عند', x.toFixed(1), F(C).toFixed(1)); return true; } return x > 309; }); C.p.key = 0; console.log('مشى حتى', X(C).toFixed(1), 'في', U.hub.sim.t.toFixed(0)); assert(X(C) > 305);
+  // عودة الأشياء إلى أماكنها
+  const ball = U.hub.sim.objs.find(o => o.kind === 'ball' && o.src.x === 34); ball.body.setTransform({ x: 60, y: 1 }, 0); run(75); assert(Math.abs(ball.body.getPosition().x - 34) < 6, 'الكرة ' + ball.body.getPosition().x);
+}
+if (part !== 'world') {
+  // الاتّفاق: رفض، إلغاء، ثم لعبة لا يدخلها إلا من وافق
+  run(.5); U.command(1, { t: 'pro', g: 'ball' }); assert(cl.b.pro); U.command(2, { t: 'vote', v: false }); U.command(3, { t: 'vote', v: false }); assert.equal(U.pro, null); assert.equal(cl.b.pro, null); U.command(1, { t: 'pro', g: 'ball' }); U.command(2, { t: 'vote', v: true }); U.command(1, { t: 'now' }); assert.equal(U.pro.phase, 'go'); U.command(2, { t: 'vote', v: false }); assert.equal(U.pro, null, 'تراجع');
+  put(A, 81); play('ball', [C]); assert.deepEqual([...U.match.pl.keys()], [1, 2]); assert.equal(C.world, U.hub); assert.deepEqual(cl.c.uni.away, [1, 2]); run(4); same('b', U.match); same('c', U.hub); U.command(3, { t: 'pro', g: 'race' }); assert(cl.c.tips.length, 'لعبة جارية');
+  { const m = U.match, o = m.sim.objs.find(o => o.kind === 'ball'); o.body.setTransform({ x: 26.6, y: 1 }, 0); run(.3); assert.deepEqual(m.goals, [1, 0]); } U.command(2, { t: 'back' }); assert.equal(B.world, U.hub); run(.5); same('b', U.hub); U.command(1, { t: 'back' }); assert.equal(U.match, null); assert(Math.abs(X(A) - 81) < 2, 'عاد إلى مكانه ' + X(A)); console.log('اتّفاق OK');
+  play('coop', [C]); const W = () => U.match; go(A, 8); run(3); go(B, 16.5); run(5); assert(X(B) > 15); go(A, 19); run(5); assert(X(A) > 18); go(B, 26); run(4); go(A, 31); run(5); go(B, 31); run(3); assert.equal(W().key, 'coop2'); put(A, 11); run(.5); put(B, X(A) - 1.6); run(.3); W().sim.jump(B.p); B.p.key = 1; run(3, () => { if (F(B) > 1.5 && Math.abs(X(B) - X(A)) < .25) B.p.key = 0; }); assert(F(B) > 1.4, 'على الرأس ' + [X(A), X(B), F(B), B.p.dead]); B.p.key = 1; W().sim.jump(B.p); run(1.1); B.p.key = 0; run(.6); assert(X(B) > 13); go(B, 16); run(2); go(A, 15); run(3); assert(X(A) > 13.2); U.command(1, { t: 'back' }); U.command(2, { t: 'back' }); run(1); console.log('تعاون OK');
+  play('rain'); let t = 0; while (U.match && U.match.phase === 'play' && t < 125) { run(1); t++; } console.log('الناجي بعد', t, U.match.gs.text); run(7); assert.equal(U.match, null); assert.equal(U.hub.pl.size, 3); same('b', U.hub);
+  play('race', [B, C].slice(0, 1)); put(A, 91.5); go(A, 93); run(2); assert(A.done); put(C, 91.5); go(C, 93); run(2); assert.equal(U.match.phase, 'end'); run(7);
+  play('king', [C]); put(A, 13, 3.3); run(21); assert.equal(U.match.phase, 'end'); U.leave(2); run(7); assert.equal(U.hub.pl.size, 2); assert.equal(U.hub.sim.ps.length, 2);
+}
+console.log('ALL OK', part || '');
