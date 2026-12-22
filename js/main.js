@@ -1,0 +1,131 @@
+/* الواجهة وحلقة اللعب */
+(async () => {
+const $ = id => document.getElementById(id), read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const player = read('dounia_player_v1', { name: '', avatar: null }), prog = read('dounia_v3', { dots: {}, words: read('dounia_v2', {}).words || [], mute: false });
+const save = () => { write('dounia_player_v1', player); write('dounia_v3', prog); };
+let sim, idx = 0, screen = 'name', mode = 'hand', acc = 0, last = 0, stroke = null, down = null, wordAt = null, overT = 0, tipT = 0;
+
+/* ---------- الصوت ---------- */
+let ac; const audio = () => { if (!ac) try { ac = new AudioContext(); } catch {} if (ac && ac.state === 'suspended') ac.resume(); };
+function tone(f, t = .12, type = 'sine', v = .14, to = f, at = 0) { if (!ac || prog.mute) return; const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + at; o.type = type; o.frequency.setValueAtTime(f, s); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), s + t); g.gain.setValueAtTime(v, s); g.gain.exponentialRampToValueAtTime(.001, s + t); o.connect(g).connect(ac.destination); o.start(s); o.stop(s + t); }
+function noise(t = .2, f = 900, v = .2) { if (!ac || prog.mute) return; const n = ac.sampleRate * t | 0, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2; const s = ac.createBufferSource(), q = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; q.type = 'lowpass'; q.frequency.value = f; g.gain.value = v; s.connect(q).connect(g).connect(ac.destination); s.start(); }
+let thudAt = 0;
+const SFX = {
+  add: e => { if (e.o.user) { noise(.12, 2600, .12); tone(330, .16, 'triangle', .13, 700); } }, thud: e => { const n = performance.now(); if (n - thudAt < 70) return; thudAt = n; const m = Math.min(1, e.m / 8); tone(150 - m * 80, .16 + m * .2, 'sine', .12 + m * .22, 40); noise(.1, 500 + (1 - m) * 700, .12); },
+  boom: () => { noise(.7, 500, .6); tone(110, .6, 'sine', .4, 28); }, splash: () => noise(.35, 1500, .22), spring: () => tone(180, .32, 'triangle', .2, 760), hop: () => tone(300, .1, 'sine', .07, 430), die: () => { tone(420, .45, 'triangle', .18, 90); noise(.25, 1800, .16); },
+  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .32, 'triangle', .15, f, i * .11)), remove: e => { if (e.why === 'pop') { noise(.08, 4000, .3); } else if (e.why === 'erase') noise(.18, 3000, .12); else if (e.why === 'unlock') { tone(700, .1, 'square', .06); tone(1050, .2, 'square', .06, 1050, .1); } else if (e.why === 'douse') noise(.4, 5000, .1); },
+  button: e => tone(e.on ? 440 : 330, .12, 'square', .06, e.on ? 660 : 220), ignite: () => noise(.5, 1200, .16), wind: () => noise(1.6, 700, .3), snap: () => tone(900, .08, 'square', .08, 200), take: () => tone(880, .18, 'triangle', .12, 1320), crack: () => noise(.12, 2400, .25),
+};
+
+/* ---------- الشاشات ---------- */
+let online = false;
+function show(s) { screen = s; document.body.classList.toggle('online', online); document.querySelectorAll('.screen').forEach(e => e.classList.toggle('on', e.id === s)); if (s === 'draw') $('drawName').textContent = player.name; if (s === 'map') buildMap(); }
+$('nameInput').value = player.name;
+$('nameForm').onsubmit = e => { e.preventDefault(); audio(); const n = $('nameInput').value.trim().replace(/\s+/g, ' '); if (n.length < 2) { $('nameErr').textContent = 'اكتب اسمًا من حرفين على الأقل'; return; } player.name = n; save(); $('nameErr').textContent = ''; $('nameInput').blur(); show('draw'); Avatar.load(player.avatar && player.avatar.full); };
+$('drawBack').onclick = () => show('name');
+$('drawGo').onclick = () => { audio(); const a = Avatar.save(); if (!a) { $('drawErr').textContent = 'اللوحة فارغة! ارسم شخصيتك أوّلًا'; return; } $('drawErr').textContent = ''; const first = !player.avatar; player.avatar = a; save(); if (invited.length === 4 && first) { gate(); $('gCode').value = invited; } else if (first && !Object.keys(prog.dots).length) start(0); else show('map'); };
+$('editHero').onclick = () => { show('draw'); Avatar.load(player.avatar && player.avatar.full); };
+const open = i => i === 0 || prog.dots[i - 1] || prog.dots[i];
+const dotsHtml = n => [1, 2, 3].map(k => `<i class="${k <= n ? 'f' : ''}"></i>`).join('');
+function buildMap() {
+  $('mapHero').src = player.avatar.sprite; $('mapName').textContent = player.name; const box = $('chapters'); box.innerHTML = '';
+  CHAPTERS.forEach((c, k) => { const s = document.createElement('section'); s.className = 'chap'; s.innerHTML = `<h2>${c}</h2><div class="pages"></div>`; LEVELS.forEach((L, i) => { if (L.ch !== k) return; const b = document.createElement('button'), t = View.THEMES[k]; b.className = 'page'; b.disabled = !open(i); b.style.background = [t.accent, t.strata[1], t.water[2], t.cloud, t.strata[0]][i % 5] === '#6a2a68' ? '#ffb7a0' : [t.accent, t.strata[1], t.water[2], t.cloud, t.strata[0]][i % 5]; b.innerHTML = `<b>${i + 1}</b><span>${L.name}</span><div class="dots">${dotsHtml(prog.dots[i] || 0)}</div>`; b.onclick = () => { audio(); start(i); }; s.lastChild.append(b); }); box.append(s); });
+}
+
+/* ---------- المرحلة ---------- */
+function start(i, quiet) {
+  idx = i; sim = new Sim(LEVELS[i]); View.load(sim, player.avatar && player.avatar.sprite); acc = 0; overT = 0; stroke = null; down = null; $('over').classList.remove('on'); keys.clear(); setMode('hand');
+  if (quiet) return; show('play'); tip(LEVELS[i].tip, 0); const t = $('title'); t.textContent = LEVELS[i].name; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); ink();
+}
+function tip(t, hold = 3.6) { if (!t) return; $('tip').textContent = t; tipT = hold; $('tip').classList.remove('off'); }
+function ink(no) { const L = sim.L, l = sim.inkLeft(); $('inkBar').style.width = (L.ink ? l / L.ink * 100 : 0) + '%'; $('inkNum').textContent = Math.floor(l); $('inkPar').style.right = `calc(${L.ink ? (1 - L.par / L.ink) * 100 : 0}% - 1px)`; $('inkPar').style.display = L.ink && !online ? '' : 'none'; if (no) { const b = $('inkBox'); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); tone(160, .15, 'square', .06, 110); } }
+const HELP = { hand: '', draw: 'خطّ يصل بين أرضين يثبت مكانه، والشكل المغلق يصير جسمًا له وزن', write: 'المس المكان الذي تريد أن تظهر فيه الكلمة', erase: 'المس ما صنعته لتمحوه وتستعيد حبره' };
+function setMode(m) { mode = m; stroke = null; View.setPreview(null); if (m !== 'write') closeWord(); document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m)); if (HELP[m]) tip(HELP[m], 6); else if (sim) tip(sim.L.tip, 0); $('stage').style.cursor = m === 'hand' ? 'grab' : 'crosshair'; }
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { audio(); setMode(b.dataset.mode); });
+$('toMap').onclick = () => { if (online) { if (Party.gs && Party.gs.phase !== 'free' && Party.isHost) { Party.act.stop(); return; } quit(); } show('map'); }; $('restart').onclick = $('again').onclick = () => start(idx); $('next').onclick = () => idx + 1 < LEVELS.length ? start(idx + 1) : show('map');
+$('sound').textContent = prog.mute ? '🔇' : '🔊'; $('sound').onclick = () => { prog.mute = !prog.mute; $('sound').textContent = prog.mute ? '🔇' : '🔊'; save(); };
+
+/* ---------- الكلمات ---------- */
+function openWord(p) {
+  wordAt = p; View.setMarker(p, View.THEMES[sim.L.ch].accent); $('wordForm').classList.add('on'); $('wordInput').value = ''; const c = $('chips'); c.innerHTML = '';
+  WORDS.filter(w => prog.words.includes(w.kind)).forEach(w => { const b = document.createElement('button'); b.type = 'button'; b.textContent = `${w.icon} ${w.names[0]} ${w.cost}`; b.disabled = (sim.L.ban || []).includes(w.kind) || w.cost > sim.inkLeft(); b.onclick = () => make(w); c.append(b); });
+  const n = WORDS.length - prog.words.length; if (n) { const e = document.createElement('em'); e.textContent = prog.words.length ? `بقيت ${n} كلمة لم تكتشفها` : `في هذا العالم ${n} كلمة. خمّنها!`; c.append(e); } $('wordInput').focus();
+}
+function closeWord() { wordAt = null; View.setMarker(null); $('wordForm').classList.remove('on'); $('wordInput').blur(); }
+$('wordForm').onsubmit = e => { e.preventDefault(); const t = $('wordInput').value; if (!t.trim()) return; const w = findWord(t); if (!w && online) { Party.act.say(t.trim()); setMode('hand'); return; } if (!w) { tip(`لا أعرف «${t.trim()}» بعد. جرّب كلمة أخرى`); $('wordInput').select(); tone(200, .15, 'square', .05, 140); return; } make(w); };
+function make(w) {
+  const r = online ? Party.act.word(w, wordAt.x, wordAt.y) : sim.word(w, wordAt.x, wordAt.y); if (!r.ok) { tip(r.msg); ink(1); return; } const fresh = !prog.words.includes(w.kind); if (fresh) { prog.words.push(w.kind); save(); }
+  setMode('hand'); if (fresh) tip(`كلمة جديدة في قاموسك: ${w.names[0]}`, 4); if (w.kind === 'balloon') tip('المس البالون بيدك لتفرقعه وتنزل', 6); ink();
+}
+
+/* ---------- لمس العالم ---------- */
+const stage = $('stage');
+stage.onpointerdown = e => {
+  audio(); if (screen !== 'play' || !sim || sim.dead || sim.won || down) return; stage.setPointerCapture(e.pointerId); const p = View.at(e.clientX, e.clientY); down = { id: e.pointerId, x: e.clientX, y: e.clientY, pan: View.view.pan, p };
+  if (mode === 'hand') { const g = online ? Party.act.grab(p.x, p.y) : sim.grab(p.x, p.y); if (g) { down.grab = g.o || 'no'; tip(g.msg); if (g.o) stage.style.cursor = 'grabbing'; } }
+  else if (mode === 'draw') stroke = [[p.x, p.y]]; else if (mode === 'write') { e.preventDefault(); openWord(p); down = null; }
+  else { const r = online ? Party.act.erase(p.x, p.y) : sim.erase(p.x, p.y); if (r.msg) tip(r.msg); ink(); }
+};
+stage.onpointermove = e => {
+  View.tilt.tx = (e.clientX / innerWidth - .5) * 2; View.tilt.ty = (e.clientY / innerHeight - .5) * -2; if (!down || e.pointerId !== down.id) return; const p = View.at(e.clientX, e.clientY); down.cx = e.clientX; down.cy = e.clientY;
+  if (down.grab) return; if (stroke) { const l = stroke[stroke.length - 1]; if (Math.hypot(p.x - l[0], p.y - l[1]) > .1) { stroke.push([p.x, p.y]); View.setPreview(stroke); const c = Math.ceil(Sim.length(stroke) * 4); $('inkNum').textContent = Math.max(0, sim.inkLeft() - c); $('inkBar').style.width = Math.max(0, (sim.inkLeft() - c) / (sim.L.ink || 1) * 100) + '%'; } }
+  else if (mode === 'hand' && (down.moved || Math.abs(e.clientX - down.x) > 12)) { down.moved = true; View.view.pan = Math.max(-40, Math.min(40, down.pan - (e.clientX - down.x) / innerWidth * View.view.w)); }
+};
+stage.onpointerup = stage.onpointercancel = e => {
+  if (!down || e.pointerId !== down.id) return; const d = down; down = null;
+  if (d.grab) { online ? Party.act.release() : sim.release(); stage.style.cursor = 'grab'; return; }
+  if (stroke) { const s = stroke; stroke = null; View.setPreview(null); const r = online ? Party.act.draw(s) : sim.draw(s); if (r.msg) tip(r.msg); ink(!!r.msg); return; }
+  if (mode === 'hand' && !d.moved && e.type === 'pointerup') { const x = Math.max(.6, Math.min(sim.L.w - .6, d.p.x)); online ? Party.act.walk(x) : sim.target = x; View.view.pan = 0; }
+};
+const keys = new Set(), typing = () => document.activeElement && document.activeElement.tagName === 'INPUT';
+addEventListener('keydown', e => { if (screen !== 'play') return; if (e.key === 'Escape') return setMode('hand'); if (typing()) return; const m = { Digit1: 'hand', Digit2: 'draw', Digit3: 'write', Digit4: 'erase' }[e.code]; if (m) setMode(m); if (e.code === 'KeyR' && !online) start(idx); if (online && !e.repeat) { if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) { Party.act.jump(); e.preventDefault(); } if (e.code === 'KeyE') Party.act.shove(); if (e.code === 'KeyT') { e.preventDefault(); talk(); } } if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code)) { keys.add(e.code); View.view.pan = 0; e.preventDefault(); } if (e.code === 'Enter' && $('over').classList.contains('on') && document.activeElement === document.body) $('next').click(); });
+addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+
+/* ---------- الحلقة ---------- */
+const DEATH = { crush: 'سُحقت تحت ثقل كبير!', fire: 'الورق والنار لا يجتمعان', water: 'ابتلّ الورق... الماء عميق هنا', fall: 'سقوط طويل جدًا', boom: 'كنت قريبًا من الانفجار!', spikes: 'رؤوس الأقلام حادّة', blob: 'التهمك مخلوق الحبر!', press: 'المكبس لا يرحم' };
+function events(list) {
+  for (const e of list || sim.events.splice(0)) {
+    View.event(e); if (screen !== 'play') continue; if (SFX[e.type]) SFX[e.type](e);
+    if (online) { if (e.type === 'die' && e.p === sim.p) { tip(DEATH[e.why], 3); closeWord(); } continue; }
+    if (e.type === 'die') { tip(DEATH[e.why], 3); overT = -1.7; closeWord(); stroke = null; View.setPreview(null); }
+    if (e.type === 'scared') { tip('الطريق خطر! توقّفت قبل الحافة', 3); tone(500, .12, 'sine', .09, 380); }
+    if (e.type === 'remove') ink();
+    if (e.type === 'win') { const n = sim.dots(); prog.dots[idx] = Math.max(prog.dots[idx] || 0, n); save(); overT = 1.6; closeWord(); $('overT').textContent = idx === LEVELS.length - 1 ? 'اكتمل الكتاب!' : ['وصلت!', 'أحسنت!', 'ممتاز!'][n - 1]; $('overP').textContent = n === 3 ? 'حبر قليل وفكرة كبيرة.' : `استعملت ${sim.inkUsed} من الحبر. النقاط الثلاث تحتاج ${sim.L.par} أو أقلّ.`; $('overDots').innerHTML = dotsHtml(n); $('next').textContent = idx === LEVELS.length - 1 ? 'العودة إلى الكتاب' : 'المرحلة التالية'; }
+  }
+}
+function tick(now) {
+  requestAnimationFrame(tick); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; if (online) { const s = Party.sim; if (!s) return; sim = s; } if (!sim) return;
+  const t = View.tilt; t.x += ((t.tx || 0) - t.x) * Math.min(1, dt * 3); t.y += ((t.ty || 0) - t.y) * Math.min(1, dt * 3);
+  const dir = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0);
+  if (down && down.cx != null && ((online ? Party.act.holding() : sim.grabbed) || stroke)) { const e = down.cx / innerWidth, v = e < .1 ? -1 : e > .9 ? 1 : 0; View.view.pan = Math.max(-40, Math.min(40, View.view.pan + v * dt * 9)); }   // الاقتراب من الحافة يحرّك المشهد
+  if (online) { if (Party.act.holding() && down) { const p = View.at(down.cx ?? down.x, down.cy ?? down.y); Party.act.move(p.x, p.y); } const ev = Party.tick(dt, dir); if (!Party.sim) return; if (Party.sim !== sim) { sim = Party.sim; stroke = null; View.setPreview(null); } events(ev); View.frame(dt); Party.overlay(dt); if (!stroke) ink(); if (tipT > 0 && (tipT -= dt) <= 0) $('tip').classList.add('off'); return; }
+  sim.key = dir;
+  if (sim.grabbed && down && down.cx != null) { const p = View.at(down.cx, down.cy); sim.moveGrab(p.x, p.y); }
+  acc += dt * (stroke || wordAt ? .1 : 1); let n = 0; while (acc >= Sim.DT && n++ < 4) { sim.step(); acc -= Sim.DT; } if (n > 4) acc = 0; events(); View.frame(dt);
+  if (screen !== 'play') return;
+  if (tipT > 0) { tipT -= dt; if (tipT <= 0) $('tip').textContent = sim.L.tip; }
+  if (overT < 0) { overT += dt; if (overT >= 0) start(idx); } else if (overT > 0) { overT -= dt; if (overT <= 0) { overT = 0; $('over').classList.add('on'); } }
+}
+/* ---------- العالم المشترك ---------- */
+function quit() { online = false; Party.leave(); sim = null; keys.clear(); down = null; history.replaceState(null, '', location.pathname + (Net.LOCAL ? '?local' : '')); start(0, true); }
+function gate(err = '') { online = false; if (!sim || sim.multi) start(0, true); show('gate'); $('gErr').textContent = err; }
+function talk() { if (!sim || !sim.p) return; setMode('write'); const q = sim.p.body.getPosition(); openWord({ x: q.x + sim.p.face * 2, y: q.y + 1.5 }); }
+Party.hooks = {
+  tip: s => tip(s), gate, sound: k => SFX[k] && SFX[k]({}),
+  entered: c => { $('wCode').textContent = c; const u = new URL(location.href); u.searchParams.set('w', c); history.replaceState(null, '', u); },
+  arena: L => { online = true; sim = Party.sim || sim; down = stroke = null; $('gamesBox').classList.remove('on'); $('over').classList.remove('on'); show('play'); setMode('hand'); tip(L.tip, 8); const t = $('title'); t.textContent = L.name; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); },
+  free: (f, n) => { $('gamesP').textContent = f ? (n < 2 ? 'ادعُ صديقًا لتفتح كلّ الألعاب' : 'اختر، وسينتقل الجميع معًا') : 'هناك لعبة جارية الآن'; $('glist').querySelectorAll('button').forEach(b => b.disabled = !f || n < GAMES[b.dataset.g].min); },
+};
+for (const g in GAMES) { const G = GAMES[g], b = document.createElement('button'); b.dataset.g = g; b.innerHTML = `<span>${G.icon}</span><b>${G.name}</b><small>${G.desc}</small>`; b.onclick = () => { $('gamesBox').classList.remove('on'); Party.act.start(g); }; $('glist').append(b); }
+Party.EMO.forEach((e, i) => { const b = document.createElement('button'); b.textContent = e; b.onclick = () => { Party.act.emo(i); $('emos').classList.remove('on'); }; $('emos').append(b); });
+$('games').onclick = () => $('gamesBox').classList.add('on'); $('gClose').onclick = () => $('gamesBox').classList.remove('on'); $('aEmo').onclick = () => $('emos').classList.toggle('on'); $('aSay').onclick = talk;
+$('aJump').onpointerdown = e => { e.preventDefault(); audio(); Party.act.jump(); }; $('aShove').onpointerdown = e => { e.preventDefault(); audio(); Party.act.shove(); };
+$('toGate').onclick = () => { audio(); gate(); }; $('gBack').onclick = () => show('map'); $('gNew').onclick = () => { audio(); $('gErr').textContent = ''; Party.start('new', '', player); };
+$('gForm').onsubmit = e => { e.preventDefault(); audio(); const c = $('gCode').value.trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) { $('gErr').textContent = 'الرمز أربعة حروف لاتينيّة'; return; } $('gCode').blur(); $('gErr').textContent = ''; Party.start('join', c, player); };
+$('invite').onclick = async () => { const u = location.href; try { if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ title: 'دنيا', text: 'تعال إلى عالمي في لعبة دنيا', url: u }); else { await navigator.clipboard.writeText(u); tip('نُسخ رابط الدعوة، أرسله إلى أصدقائك'); } } catch { tip('رمز العالم: ' + Party.code); } };
+const invited = (new URLSearchParams(location.search).get('w') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+
+try { await Promise.race([Promise.all([document.fonts.load('40px Rakkas', 'دنيا'), document.fonts.load('16px "Readex Pro"', 'دنيا')]), new Promise(r => setTimeout(r, 2500))]); } catch {}
+View.init(stage); start(0, true); if (player.name && player.avatar) { if (invited.length === 4) { gate(); $('gCode').value = invited; } else show('map'); } else show('name');
+window.Dounia = { get sim() { return sim; }, start, setMode, prog, player }; requestAnimationFrame(tick);
+})();

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1b1236">
+<title>دنيا | عالم من ورق وحبر</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rakkas&family=Readex+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=7">
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<section class="screen on" id="name">
+  <div class="sheet">
+    <h1>دنيا</h1>
+    <p>عالم من ورق، وأنت حبره. ارسم فيه، واكتب كلمة فتصير حقيقة.</p>
+    <form id="nameForm">
+      <label for="nameInput">ما اسمك؟</label>
+      <input id="nameInput" type="text" maxlength="14" autocomplete="off">
+      <div class="err" id="nameErr" role="alert"></div>
+      <button class="btn main">ارسم شخصيتك</button>
+    </form>
+    <small>تطوير: المهدي وهبي</small>
+  </div>
+</section>
+
+<section class="screen" id="draw">
+  <div class="sheet wide">
+    <header><h2>هكذا أبدو أنا، <span id="drawName"></span></h2><button class="btn small" id="drawBack">رجوع</button></header>
+    <div class="board"><canvas id="paint" width="512" height="512"></canvas><canvas id="guide" width="512" height="512"></canvas></div>
+    <div class="row">
+      <button class="tool on" data-tool="pen" aria-label="قلم" title="قلم">✏️</button>
+      <button class="tool" data-tool="fill" aria-label="تلوين" title="تلوين">🪣</button>
+      <button class="tool" data-tool="eraser" aria-label="ممحاة" title="ممحاة">🧽</button>
+      <i class="sep"></i>
+      <button class="tool" data-size="6" aria-label="خط رفيع"><b style="width:6px;height:6px"></b></button>
+      <button class="tool on" data-size="14" aria-label="خط متوسط"><b style="width:12px;height:12px"></b></button>
+      <button class="tool" data-size="30" aria-label="خط عريض"><b style="width:21px;height:21px"></b></button>
+      <i class="sep"></i>
+      <button class="tool" id="undo" aria-label="تراجع" title="تراجع">↩️</button>
+      <button class="tool" id="clear" aria-label="مسح الكل" title="مسح الكل">🗑️</button>
+    </div>
+    <div class="row" id="palette"></div>
+    <div class="err" id="drawErr" role="alert"></div>
+    <button class="btn main" id="drawGo">أدخلني إلى الدنيا</button>
+  </div>
+</section>
+
+<section class="screen" id="map">
+  <div class="book">
+    <header><h1>دنيا</h1><button class="btn main world" id="toGate">🌍 العالم المشترك</button><button class="btn small" id="editHero"><img id="mapHero" alt=""><span id="mapName"></span></button></header>
+    <div id="chapters"></div>
+  </div>
+</section>
+
+<section class="screen" id="gate">
+  <div class="sheet">
+    <h1>العالم المشترك</h1>
+    <p>ساحة واحدة تجمع رسوماتكم. تمشّوا معًا، ارسموا معًا، والعبوا ضدّ بعضكم.</p>
+    <button class="btn main big" id="gNew">اصنع عالمًا جديدًا</button>
+    <form id="gForm"><label for="gCode">أو ادخل عالم صديقك برمزه</label><div class="join"><input id="gCode" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" dir="ltr" placeholder="ABCD"><button class="btn">ادخل</button></div></form>
+    <div class="err" id="gErr" role="alert"></div>
+    <button class="btn small mid" id="gBack">رجوع</button>
+  </div>
+</section>
+<div class="net" id="netMsg" role="status"></div>
+
+<section class="screen" id="play">
+  <div id="tags"></div>
+  <div class="banner" id="banner"></div>
+  <div class="toast" id="toast" role="status"></div>
+  <div class="top">
+    <div class="tl"><button class="tool" id="toMap" aria-label="المراحل" title="المراحل">☰</button><button class="tool" id="restart" aria-label="إعادة" title="إعادة">↻</button><button class="tool on-only" id="games" aria-label="الألعاب الجماعيّة" title="الألعاب الجماعيّة">🏆</button><button class="tool" id="sound" aria-label="الصوت" title="الصوت">🔊</button></div>
+    <button class="btn small on-only" id="invite" title="انسخ رابط الدعوة"><b id="wCode" dir="ltr"></b><span>👥 <i id="wCount">1</i></span></button><div class="ink" id="inkBox"><span>الحبر</span><div><i id="inkBar"></i><u id="inkPar"></u></div><b id="inkNum"></b></div>
+  </div>
+  <div class="title" id="title"></div>
+  <form class="word" id="wordForm"><div><input id="wordInput" type="text" maxlength="16" autocomplete="off" placeholder="اكتب كلمة..." aria-label="اكتب كلمة"><button class="btn main">أنشئ</button></div><div class="chips" id="chips"></div></form>
+  <div class="tip" id="tip"></div>
+  <div class="acts on-only"><button id="aJump" aria-label="اقفز">⤒</button><button id="aShove" aria-label="ادفع">👊</button><button id="aSay" aria-label="تكلّم">💬</button><button id="aEmo" aria-label="تعابير">😀</button><div class="emos" id="emos"></div></div>
+  <nav class="powers">
+    <button data-mode="hand" class="on"><span>✋</span>اليد</button>
+    <button data-mode="draw"><span>✏️</span>القلم</button>
+    <button data-mode="write"><span>ض</span>الكلمة</button>
+    <button data-mode="erase"><span>🧽</span>الممحاة</button>
+  </nav>
+  <div class="over" id="gamesBox"><div class="sheet"><h2>ألعاب جماعيّة</h2><p id="gamesP"></p><div class="glist" id="glist"></div><button class="btn small mid" id="gClose">إغلاق</button></div></div>
+  <div class="over" id="over"><div class="sheet"><h1 id="overT"></h1><div class="dots" id="overDots"></div><p id="overP"></p><div class="row"><button class="btn main" id="next">المرحلة التالية</button><button class="btn" id="again">إعادة المحاولة</button></div></div></div>
+</section>
+
+<script src="lib/three.min.js"></script>
+<script src="lib/planck.min.js"></script>
+<script src="js/sim.js?v=7"></script>
+<script src="js/words.js?v=7"></script>
+<script src="js/levels.js?v=7"></script>
+<script src="js/render.js?v=7"></script>
+<script src="js/avatar.js?v=7"></script>
+<script src="js/config.js?v=7"></script>
+<script src="js/net.js?v=7"></script>
+<script src="js/arenas.js?v=7"></script>
+<script src="js/world.js?v=7"></script>
+<script src="js/party.js?v=7"></script>
+<script src="js/main.js?v=7"></script>
+</body>
+</html>
