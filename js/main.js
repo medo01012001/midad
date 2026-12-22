@@ -2,7 +2,8 @@
 (async () => {
 const $ = id => document.getElementById(id), read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const player = read('dounia_player_v1', { name: '', avatar: null }), prog = read('dounia_v3', { dots: {}, words: read('dounia_v2', {}).words || [], mute: false });
-const save = () => { write('dounia_player_v1', player); write('dounia_v3', prog); };
+const save = () => { write('dounia_player_v1', player); write('dounia_v3', prog); acct.touch(); };
+const acct = Account(player, prog, { store: () => { write('dounia_player_v1', player); write('dounia_v3', prog); }, kinds: WORDS.map(w => w.kind), levels: LEVELS.length, changed: full => account(full), reload: () => location.reload() });
 let sim, idx = 0, screen = 'name', mode = 'hand', acc = 0, last = 0, stroke = null, down = null, wordAt = null, overT = 0, tipT = 0;
 
 /* ---------- الصوت ---------- */
@@ -21,9 +22,9 @@ const SFX = {
 let online = false;
 function show(s) { screen = s; document.body.classList.toggle('online', online); document.querySelectorAll('.screen').forEach(e => e.classList.toggle('on', e.id === s)); if (s === 'draw') $('drawName').textContent = player.name; if (s === 'map') buildMap(); }
 $('nameInput').value = player.name;
-$('nameForm').onsubmit = e => { e.preventDefault(); audio(); const n = $('nameInput').value.trim().replace(/\s+/g, ' '); if (n.length < 2) { $('nameErr').textContent = 'اكتب اسمًا من حرفين على الأقل'; return; } player.name = n; save(); $('nameErr').textContent = ''; $('nameInput').blur(); show('draw'); Avatar.load(player.avatar && player.avatar.full); };
+$('nameForm').onsubmit = e => { e.preventDefault(); audio(); const n = $('nameInput').value.trim().replace(/\s+/g, ' '); if (n.length < 2) { $('nameErr').textContent = 'اكتب اسمًا من حرفين على الأقل'; return; } player.name = n; player.at = Math.max(Date.now(), (player.at || 0) + 1); save(); $('nameErr').textContent = ''; $('nameInput').blur(); show('draw'); Avatar.load(player.avatar && player.avatar.full); };
 $('drawBack').onclick = () => show('name');
-$('drawGo').onclick = () => { audio(); const a = Avatar.save(); if (!a) { $('drawErr').textContent = 'اللوحة فارغة! ارسم شخصيتك أوّلًا'; return; } $('drawErr').textContent = ''; const first = !player.avatar; player.avatar = a; save(); if (invited.length === 4 && first) { gate(); $('gCode').value = invited; } else if (first && !Object.keys(prog.dots).length) start(0); else show('map'); };
+$('drawGo').onclick = () => { audio(); const a = Avatar.save(); if (!a) { $('drawErr').textContent = 'اللوحة فارغة! ارسم شخصيتك أوّلًا'; return; } $('drawErr').textContent = ''; const first = !player.avatar; player.avatar = a; player.at = Math.max(Date.now(), (player.at || 0) + 1); save(); if (invited.length === 4 && first) { gate(); $('gCode').value = invited; } else if (first && !Object.keys(prog.dots).length) start(0); else show('map'); };
 $('editHero').onclick = () => { show('draw'); Avatar.load(player.avatar && player.avatar.full); };
 const open = i => i === 0 || prog.dots[i - 1] || prog.dots[i];
 const dotsHtml = n => [1, 2, 3].map(k => `<i class="${k <= n ? 'f' : ''}"></i>`).join('');
@@ -31,6 +32,22 @@ function buildMap() {
   $('mapHero').src = player.avatar.sprite; $('mapName').textContent = player.name; const box = $('chapters'); box.innerHTML = '';
   CHAPTERS.forEach((c, k) => { const s = document.createElement('section'); s.className = 'chap'; s.innerHTML = `<h2>${c}</h2><div class="pages"></div>`; LEVELS.forEach((L, i) => { if (L.ch !== k) return; const b = document.createElement('button'), t = View.THEMES[k]; b.className = 'page'; b.disabled = !open(i); b.style.background = [t.accent, t.strata[1], t.water[2], t.cloud, t.strata[0]][i % 5] === '#6a2a68' ? '#ffb7a0' : [t.accent, t.strata[1], t.water[2], t.cloud, t.strata[0]][i % 5]; b.innerHTML = `<b>${i + 1}</b><span>${L.name}</span><div class="dots">${dotsHtml(prog.dots[i] || 0)}</div>`; b.onclick = () => { audio(); start(i); }; s.lastChild.append(b); }); box.append(s); });
 }
+
+/* ---------- الحساب ---------- */
+const SAVED = { sync: 'يُحفظ الآن...', ok: '✅ تقدّمك محفوظ في حسابك', off: '⚠️ لا اتّصال بالحفظ الآن. تقدّمك على هذا الجهاز، وسيُحفظ حين يعود الاتّصال', '': '' };
+const AERR = e => { const m = String(e && e.message || ''); return /invalid login/i.test(m) ? 'البريد أو كلمة المرور غير صحيحة' : /already registered|already exists/i.test(m) ? 'لهذا البريد حساب. اضغط «ادخل»' : /not confirmed/i.test(m) ? 'أكّد بريدك أوّلًا من الرسالة التي وصلتك' : /invalid.*email|email.*invalid/i.test(m) ? 'هذا البريد غير صالح' : /password/i.test(m) ? 'كلمة المرور ضعيفة، اختر أطول منها' : /rate|too many/i.test(m) ? 'محاولات كثيرة، انتظر قليلًا' : 'تعذّر الاتّصال، حاول بعد قليل'; };
+let acctFrom = 'map';
+function account(full) {
+  const u = acct.user; $('acIn').hidden = !!u; $('acOut').hidden = !u; $('acWho').textContent = u ? u.email : ''; $('acState').textContent = SAVED[acct.state]; $('toAcct').textContent = u ? (acct.state === 'off' ? '⚠️ حسابي' : '☁️ حسابي') : '👤 حفظ بالبريد';
+  if (!full) return; $('nameInput').value = player.name; if (screen === 'map') { if (player.avatar) buildMap(); else show('name'); } else if (screen === 'name' && u && player.name && player.avatar) show('map');
+}
+function openAcct() { audio(); acctFrom = screen; $('acErr').textContent = ''; $('acPass').value = ''; account(); show('account'); }
+$('toAcct').hidden = $('haveAcct').hidden = !acct.on; $('toAcct').onclick = $('haveAcct').onclick = openAcct; $('acBack').onclick = () => show(acctFrom === 'map' && player.avatar ? 'map' : player.name && player.avatar ? 'map' : 'name');
+$('acForm').onsubmit = async e => {
+  e.preventDefault(); const kind = e.submitter && e.submitter.id === 'acNew' ? 'new' : 'in', m = $('acMail').value.trim(), p = $('acPass').value, err = $('acErr'), B = $('acForm').querySelectorAll('button'); if (!/^\S+@\S+\.\S+$/.test(m)) { err.textContent = 'اكتب بريدًا صحيحًا'; return; } if (p.length < 8) { err.textContent = 'كلمة المرور ثمانية أحرف على الأقلّ'; return; }
+  B.forEach(b => b.disabled = true); err.textContent = 'لحظة...'; try { const r = await acct.enter(kind, m, p); err.textContent = r === 'confirm' ? 'أرسلنا إليك رسالة. أكّد بريدك ثمّ ادخل' : ''; if (r === 'ok') { $('acPass').value = ''; if (document.activeElement) document.activeElement.blur(); account(); if (screen === 'account') show(player.name && player.avatar ? 'map' : 'name'); } } catch (x) { err.textContent = AERR(x); } B.forEach(b => b.disabled = false);
+};
+$('acLeave').onclick = async () => { const b = $('acLeave'); b.disabled = true; try { await acct.leave(); account(); $('nameInput').value = player.name; show(player.name && player.avatar ? 'map' : 'name'); } finally { b.disabled = false; } };
 
 /* ---------- المرحلة ---------- */
 function start(i, quiet) {
@@ -167,5 +184,5 @@ const invited = (new URLSearchParams(location.search).get('w') || '').toUpperCas
 
 try { await Promise.race([Promise.all([document.fonts.load('40px Rakkas', 'مِداد'), document.fonts.load('16px "Readex Pro"', 'مِداد')]), new Promise(r => setTimeout(r, 2500))]); } catch {}
 View.init(stage); start(0, true); if (player.name && player.avatar) { if (invited.length === 4) { gate(); $('gCode').value = invited; } else show('map'); } else show('name');
-window.Dounia = { get sim() { return sim; }, start, setMode, prog, player }; requestAnimationFrame(tick);
+account(); acct.resume(); window.Dounia = { acct, get sim() { return sim; }, start, setMode, prog, player }; requestAnimationFrame(tick);
 })();

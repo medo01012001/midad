@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rakkas&family=Readex+Pro:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <canvas id="stage"></canvas>
@@ -23,6 +23,7 @@
       <div class="err" id="nameErr" role="alert"></div>
       <button class="btn main">ارسم شخصيتك</button>
     </form>
+    <button class="btn small mid" id="haveAcct" hidden>👤 لديّ حساب</button>
     <small>تطوير: المهدي وهبي</small>
   </div>
 </section>
@@ -51,8 +52,23 @@
 
 <section class="screen" id="map">
   <div class="book">
-    <header><h1>مِداد</h1><button class="btn main world" id="toGate">🌍 العالم المشترك</button><button class="btn small" id="editHero"><img id="mapHero" alt=""><span id="mapName"></span></button></header>
+    <header><h1>مِداد</h1><button class="btn main world" id="toGate">🌍 العالم المشترك</button><button class="btn small" id="toAcct" hidden></button><button class="btn small" id="editHero"><img id="mapHero" alt=""><span id="mapName"></span></button></header>
     <div id="chapters"></div>
+  </div>
+</section>
+
+<section class="screen" id="account">
+  <div class="sheet">
+    <h2>حسابي</h2>
+    <form id="acForm"><div id="acIn">
+      <p>احفظ مراحلك وشخصيتك ببريدك، وتابع اللعب من أيّ جهاز. ما أنجزته هنا ينضمّ إلى حسابك.</p>
+      <label for="acMail">البريد الإلكترونيّ</label><input id="acMail" type="email" autocomplete="email" dir="ltr" maxlength="120">
+      <label for="acPass">كلمة المرور</label><input id="acPass" type="password" autocomplete="current-password" dir="ltr" maxlength="72">
+      <div class="err" id="acErr" role="alert"></div>
+      <div class="row"><button class="btn main" id="acGo">ادخل</button><button class="btn" id="acNew">أنشئ حسابًا</button></div>
+    </div></form>
+    <div id="acOut" hidden><p><b id="acWho" dir="ltr"></b></p><p id="acState" role="status"></p><button class="btn" id="acLeave">تسجيل الخروج</button></div>
+    <button class="btn small mid" id="acBack">رجوع</button>
   </div>
 </section>
 
@@ -99,17 +115,18 @@
 
 <script src="lib/three.min.js"></script>
 <script src="lib/planck.min.js"></script>
-<script src="js/sim.js?v=13"></script>
-<script src="js/words.js?v=13"></script>
-<script src="js/levels.js?v=13"></script>
-<script src="js/render.js?v=13"></script>
-<script src="js/avatar.js?v=13"></script>
-<script src="js/config.js?v=13"></script>
-<script src="js/net.js?v=13"></script>
-<script src="js/arenas.js?v=13"></script>
-<script src="js/quiz.js?v=13"></script>
-<script src="js/world.js?v=13"></script>
-<script src="js/party.js?v=13"></script>
-<script src="js/main.js?v=13"></script>
+<script src="js/sim.js?v=14"></script>
+<script src="js/words.js?v=14"></script>
+<script src="js/levels.js?v=14"></script>
+<script src="js/render.js?v=14"></script>
+<script src="js/avatar.js?v=14"></script>
+<script src="js/config.js?v=14"></script>
+<script src="js/net.js?v=14"></script>
+<script src="js/arenas.js?v=14"></script>
+<script src="js/quiz.js?v=14"></script>
+<script src="js/world.js?v=14"></script>
+<script src="js/party.js?v=14"></script>
+<script src="js/account.js?v=14"></script>
+<script src="js/main.js?v=14"></script>
 </body>
 </html>

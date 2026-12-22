@@ -8,13 +8,13 @@ button,input{font:inherit;color:inherit}
 button:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:14px}
 .screen.on{display:flex}
-#name,#draw,#map,#gate{background:#1b123666}
+#name,#draw,#map,#gate,#account{background:#1b123666}
 .sheet{background:var(--paper);border:3px solid var(--ink);border-radius:var(--torn);padding:26px 28px;width:min(430px,100%);text-align:center;box-shadow:0 18px 44px #1b123666}
 .sheet h1{font-size:64px}
 .sheet p{margin:6px 0 18px}
 .sheet label{font-weight:600;display:block;margin-bottom:6px}
 .sheet small{display:block;margin-top:16px;color:#5d5378}
-input[type=text]{width:100%;font-size:22px;padding:10px 16px;border:3px solid var(--ink);border-radius:var(--torn);background:#fff;text-align:center;user-select:text;-webkit-user-select:text}
+input[type=text],#account input{width:100%;font-size:22px;padding:10px 16px;border:3px solid var(--ink);border-radius:var(--torn);background:#fff;text-align:center;user-select:text;-webkit-user-select:text}
 .err{color:#c01443;min-height:26px;font-size:15px}
 .btn{border:3px solid var(--ink);background:#fff;border-radius:var(--torn);padding:9px 20px;font-weight:700;cursor:pointer;transition:transform .12s}
 .btn:hover{transform:rotate(-1deg)} .btn:active{transform:scale(.96)}
@@ -121,3 +121,9 @@ input[type=text]{width:100%;font-size:22px;padding:10px 16px;border:3px solid va
 .drawbar.on{width:min(calc(100% - 16px),560px)} .drawbar .sw.on{transform:none;width:36px;height:36px}
 @media(max-height:480px) and (min-width:561px){.drawbar.on{width:150px}.drawbar .sw.on{width:28px;height:28px}}
 @media(max-height:480px) and (max-width:560px){.guess .guessbar.on{width:calc(100% - 24px)}.guess .acts{display:none!important}.guess .banner.play{top:8px;left:12px;transform:none}}
+
+/* الحساب */
+[hidden]{display:none!important}
+#account .sheet{max-height:100%;overflow:auto} #account h2{font-size:44px} #account p{overflow-wrap:anywhere} #account label{margin-top:8px} #account input{font-size:18px} #account .btn:disabled{opacity:.55}
+#haveAcct{margin:12px auto 0} .book header{flex-wrap:wrap}
+@media(max-height:480px){#account .sheet{padding:12px 24px;width:min(560px,100%)}#account h2{font-size:28px}#account .sheet p{margin:2px 0 6px}}
