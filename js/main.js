@@ -162,10 +162,10 @@ $('games').onclick = () => $('gamesBox').classList.add('on'); $('gClose').onclic
 $('aJump').onpointerdown = e => { e.preventDefault(); audio(); Party.act.jump(); }; $('aShove').onpointerdown = e => { e.preventDefault(); audio(); Party.act.shove(); };
 $('toGate').onclick = () => { audio(); gate(); }; $('gBack').onclick = () => show('map'); $('gNew').onclick = () => { audio(); $('gErr').textContent = ''; Party.start('new', '', player); };
 $('gForm').onsubmit = e => { e.preventDefault(); audio(); const c = $('gCode').value.trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) { $('gErr').textContent = 'الرمز أربعة حروف لاتينيّة'; return; } $('gCode').blur(); $('gErr').textContent = ''; Party.start('join', c, player); };
-$('invite').onclick = async () => { const u = location.href; try { if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ title: 'دنيا', text: 'تعال إلى عالمي في لعبة دنيا', url: u }); else { await navigator.clipboard.writeText(u); tip('نُسخ رابط الدعوة، أرسله إلى أصدقائك'); } } catch { tip('رمز العالم: ' + Party.code); } };
+$('invite').onclick = async () => { const u = location.href; try { if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ title: 'مِداد', text: 'تعال إلى عالمي في لعبة مِداد', url: u }); else { await navigator.clipboard.writeText(u); tip('نُسخ رابط الدعوة، أرسله إلى أصدقائك'); } } catch { tip('رمز العالم: ' + Party.code); } };
 const invited = (new URLSearchParams(location.search).get('w') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 
-try { await Promise.race([Promise.all([document.fonts.load('40px Rakkas', 'دنيا'), document.fonts.load('16px "Readex Pro"', 'دنيا')]), new Promise(r => setTimeout(r, 2500))]); } catch {}
+try { await Promise.race([Promise.all([document.fonts.load('40px Rakkas', 'مِداد'), document.fonts.load('16px "Readex Pro"', 'مِداد')]), new Promise(r => setTimeout(r, 2500))]); } catch {}
 View.init(stage); start(0, true); if (player.name && player.avatar) { if (invited.length === 4) { gate(); $('gCode').value = invited; } else show('map'); } else show('name');
 window.Dounia = { get sim() { return sim; }, start, setMode, prog, player }; requestAnimationFrame(tick);
 })();
