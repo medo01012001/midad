@@ -5,7 +5,7 @@ const player = read('dounia_player_v1', { name: '', avatar: null }), prog = read
 const save = () => { write('dounia_player_v1', player); write('dounia_v3', prog); acct.touch(); };
 prog.cups = prog.cups || {}; prog.stars = prog.stars || { r: 0, l: [] };
 const STARS = ARENAS.world.stars.length, cups = () => Object.values(prog.cups).reduce((a, b) => a + b, 0), bag = () => ({ s: prog.stars.l, r: prog.stars.r, c: cups() });
-const acct = Account(player, prog, { store: () => { write('dounia_player_v1', player); write('dounia_v3', prog); }, kinds: WORDS.map(w => w.kind), levels: LEVELS.length, stars: STARS, changed: full => account(full), reload: () => location.reload() });
+const acct = Account(player, prog, { store: () => { write('dounia_player_v1', player); write('dounia_v3', prog); }, kinds: WORDS.map(w => w.kind), levels: LEVELS.length, stars: STARS, changed: full => account(full), reload: () => location.reload(), recover: (s, mail) => recover(s, mail) });
 let sim, idx = 0, screen = 'name', mode = 'hand', acc = 0, last = 0, stroke = null, down = null, wordAt = null, overT = 0, tipT = 0;
 
 /* ---------- الصوت ---------- */
@@ -37,18 +37,24 @@ function buildMap() {
 
 /* ---------- الحساب ---------- */
 const SAVED = { sync: 'يُحفظ الآن...', ok: '✅ تقدّمك محفوظ في حسابك', off: '⚠️ لا اتّصال بالحفظ الآن. تقدّمك على هذا الجهاز، وسيُحفظ حين يعود الاتّصال', '': '' };
-const AERR = e => { const m = String(e && e.message || ''); return /invalid login/i.test(m) ? 'البريد أو كلمة المرور غير صحيحة' : /already registered|already exists/i.test(m) ? 'لهذا البريد حساب. اضغط «ادخل»' : /not confirmed/i.test(m) ? 'أكّد بريدك أوّلًا من الرسالة التي وصلتك' : /invalid.*email|email.*invalid/i.test(m) ? 'هذا البريد غير صالح' : /password/i.test(m) ? 'كلمة المرور ضعيفة، اختر أطول منها' : /rate|too many/i.test(m) ? 'محاولات كثيرة، انتظر قليلًا' : 'تعذّر الاتّصال، حاول بعد قليل'; };
+const AERR = e => { const m = String(e && e.message || ''); return /invalid login/i.test(m) ? 'البريد أو كلمة المرور غير صحيحة' : /already registered|already exists/i.test(m) ? 'لهذا البريد حساب. اضغط «ادخل»' : /not confirmed/i.test(m) ? 'أكّد بريدك أوّلًا من الرسالة التي وصلتك' : /invalid.*email|email.*invalid/i.test(m) ? 'هذا البريد غير صالح' : /different from the old/i.test(m) ? 'هذه كلمة مرورك القديمة، اختر غيرها' : /not authorized|sending/i.test(m) ? 'تعذّر إرسال الرسالة الآن، حاول لاحقًا' : /password/i.test(m) ? 'كلمة المرور ضعيفة، اختر أطول منها' : /rate|too many|security purposes/i.test(m) ? 'محاولات كثيرة، انتظر قليلًا' : 'تعذّر الاتّصال، حاول بعد قليل'; };
 let acctFrom = 'map';
 function account(full) {
   const u = acct.user; $('acIn').hidden = !!u; $('acOut').hidden = !u; $('acWho').textContent = u ? u.email : ''; $('acState').textContent = SAVED[acct.state]; $('toAcct').textContent = u ? (acct.state === 'off' ? '⚠️ حسابي' : '☁️ حسابي') : '👤 حفظ بالبريد';
   if (!full) return; $('nameInput').value = player.name; if (screen === 'map') { if (player.avatar) buildMap(); else show('name'); } else if (screen === 'name' && u && player.name && player.avatar) show('map');
 }
-function openAcct() { audio(); acctFrom = screen; $('acErr').textContent = ''; $('acPass').value = ''; account(); show('account'); }
+function openAcct() { acctFrom = screen; $('acErr').textContent = $('acMsg').textContent = ''; $('acPass').value = ''; account(); show('account'); }
 $('toAcct').hidden = $('haveAcct').hidden = !acct.on; $('toAcct').onclick = $('haveAcct').onclick = openAcct; $('acBack').onclick = () => show(acctFrom === 'map' && player.avatar ? 'map' : player.name && player.avatar ? 'map' : 'name');
 $('acForm').onsubmit = async e => {
   e.preventDefault(); const kind = e.submitter && e.submitter.id === 'acNew' ? 'new' : 'in', m = $('acMail').value.trim(), p = $('acPass').value, err = $('acErr'), B = $('acForm').querySelectorAll('button'); if (!/^\S+@\S+\.\S+$/.test(m)) { err.textContent = 'اكتب بريدًا صحيحًا'; return; } if (p.length < 8) { err.textContent = 'كلمة المرور ثمانية أحرف على الأقلّ'; return; }
   B.forEach(b => b.disabled = true); err.textContent = 'لحظة...'; try { const r = await acct.enter(kind, m, p); err.textContent = r === 'confirm' ? 'أرسلنا إليك رسالة. أكّد بريدك ثمّ ادخل' : ''; if (r === 'ok') { $('acPass').value = ''; if (document.activeElement) document.activeElement.blur(); account(); if (screen === 'account') show(player.name && player.avatar ? 'map' : 'name'); } } catch (x) { err.textContent = AERR(x); } B.forEach(b => b.disabled = false);
 };
+const mailMe = async (b, m, out) => { b.disabled = true; out.textContent = 'لحظة...'; try { await acct.forgot(m); out.textContent = '📩 إن كان لهذا البريد حساب فستصلك رسالة خلال دقائق. افتح الرابط الذي فيها'; } catch (x) { out.textContent = AERR(x); } setTimeout(() => { b.disabled = false; }, 60000); };
+$('acForgot').onclick = () => { const m = $('acMail').value.trim(); if (!/^\S+@\S+\.\S+$/.test(m)) { $('acErr').textContent = 'اكتب بريدك أوّلًا، ثمّ اضغط هنا'; $('acMail').focus(); return; } mailMe($('acForgot'), m, $('acErr')); };
+$('acChange').onclick = () => mailMe($('acChange'), acct.user.email, $('acMsg'));
+function recover(s, mail) { if (s === 'ok') { $('rsWho').textContent = mail; $('rsPass').value = $('rsErr').textContent = ''; show('reset'); } else { openAcct(); $(acct.user ? 'acMsg' : 'acErr').textContent = 'انتهت صلاحيّة الرابط أو استُعمل من قبل. اطلب رابطًا جديدًا'; } }
+$('rsForm').onsubmit = async e => { e.preventDefault(); const p = $('rsPass').value, err = $('rsErr'), b = $('rsGo'); if (p.length < 8) { err.textContent = 'كلمة المرور ثمانية أحرف على الأقلّ'; return; } b.disabled = true; err.textContent = 'لحظة...'; try { await acct.renew(p); $('rsPass').value = ''; openAcct(); $('acMsg').textContent = '✅ تغيّرت كلمة المرور'; } catch (x) { err.textContent = AERR(x); } b.disabled = false; };
+$('rsBack').onclick = async () => { await acct.abandon(); account(); show(player.name && player.avatar ? 'map' : 'name'); };
 $('acLeave').onclick = async () => { const b = $('acLeave'); b.disabled = true; try { await acct.leave(); account(); $('nameInput').value = player.name; show(player.name && player.avatar ? 'map' : 'name'); } finally { b.disabled = false; } };
 
 /* ---------- المرحلة ---------- */

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rakkas&family=Readex+Pro:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 <canvas id="stage"></canvas>
@@ -67,9 +67,19 @@
       <label for="acPass">كلمة المرور</label><input id="acPass" type="password" autocomplete="current-password" dir="ltr" maxlength="72">
       <div class="err" id="acErr" role="alert"></div>
       <div class="row"><button class="btn main" id="acGo">ادخل</button><button class="btn" id="acNew">أنشئ حسابًا</button></div>
+      <button type="button" class="lnk" id="acForgot">نسيت كلمة المرور؟</button>
     </div></form>
-    <div id="acOut" hidden><p><b id="acWho" dir="ltr"></b></p><p id="acState" role="status"></p><button class="btn" id="acLeave">تسجيل الخروج</button></div>
+    <div id="acOut" hidden><p><b id="acWho" dir="ltr"></b></p><p id="acState" role="status"></p><button class="btn" id="acChange">تغيير كلمة المرور بالبريد</button><div class="err" id="acMsg" role="status"></div><button class="btn" id="acLeave">تسجيل الخروج</button></div>
     <button class="btn small mid" id="acBack">رجوع</button>
+  </div>
+</section>
+
+<section class="screen" id="reset">
+  <div class="sheet">
+    <h2>كلمة مرور جديدة</h2>
+    <p><b id="rsWho" dir="ltr"></b></p>
+    <form id="rsForm"><label for="rsPass">اكتب كلمة المرور الجديدة</label><input id="rsPass" type="password" autocomplete="new-password" dir="ltr" maxlength="72"><div class="err" id="rsErr" role="alert"></div><button class="btn main" id="rsGo">احفظها</button></form>
+    <button class="btn small mid" id="rsBack">إلغاء</button>
   </div>
 </section>
 
@@ -116,18 +126,18 @@
 
 <script src="lib/three.min.js"></script>
 <script src="lib/planck.min.js"></script>
-<script src="js/sim.js?v=15"></script>
-<script src="js/words.js?v=15"></script>
-<script src="js/levels.js?v=15"></script>
-<script src="js/render.js?v=15"></script>
-<script src="js/avatar.js?v=15"></script>
-<script src="js/config.js?v=15"></script>
-<script src="js/net.js?v=15"></script>
-<script src="js/arenas.js?v=15"></script>
-<script src="js/quiz.js?v=15"></script>
-<script src="js/world.js?v=15"></script>
-<script src="js/party.js?v=15"></script>
-<script src="js/account.js?v=15"></script>
-<script src="js/main.js?v=15"></script>
+<script src="js/sim.js?v=16"></script>
+<script src="js/words.js?v=16"></script>
+<script src="js/levels.js?v=16"></script>
+<script src="js/render.js?v=16"></script>
+<script src="js/avatar.js?v=16"></script>
+<script src="js/config.js?v=16"></script>
+<script src="js/net.js?v=16"></script>
+<script src="js/arenas.js?v=16"></script>
+<script src="js/quiz.js?v=16"></script>
+<script src="js/world.js?v=16"></script>
+<script src="js/party.js?v=16"></script>
+<script src="js/account.js?v=16"></script>
+<script src="js/main.js?v=16"></script>
 </body>
 </html>

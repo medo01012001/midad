@@ -2,9 +2,11 @@
 (function (G) {
 const TB = 'midad_saves', OWNER = 'dounia_owner', STASH = 'dounia_stash_', AUTH = 'midad-auth-v1';
 const check = r => { if (r.error) throw r.error; return r.data; };
-G.Account = (player, prog, { store, kinds, levels, stars, changed, reload }) => {
+G.Account = (player, prog, { store, kinds, levels, stars, changed, reload, recover = () => {} }) => {
   const C = G.ACCOUNT_CONFIG || {}, on = !!(C.url && C.key), L = G.localStorage;
-  let sb = null, user = null, busy = false, timer = 0, running = null, again = false, state = '';
+  // رابط «كلمة مرور جديدة» يعود إلى اللعبة وفي آخره رمز مؤقّت أو خطأ
+  const link = new URLSearchParams(on && G.location ? G.location.hash.slice(1) : ''), fresh = link.get('type') === 'recovery' && !!link.get('access_token'), dead = !fresh && !!link.get('error_code');
+  let sb = null, user = null, guestOf = null, busy = false, timer = 0, running = null, again = false, state = '';
   const owner = () => L.getItem(OWNER), own = id => id ? L.setItem(OWNER, id) : L.removeItem(OWNER);
   const set = s => { state = s; changed(false); };
 
@@ -49,9 +51,9 @@ G.Account = (player, prog, { store, kinds, levels, stars, changed, reload }) => 
   let boot = null;
   const client = () => boot || (boot = (async () => {
     if (!G.supabase) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'lib/supabase.min.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
-    sb = G.supabase.createClient(C.url, C.key, { auth: { storageKey: AUTH } });
+    sb = G.supabase.createClient(C.url, C.key, { auth: { storageKey: AUTH, detectSessionInUrl: fresh } });
     sb.auth.onAuthStateChange((ev, s) => setTimeout(() => {      // تغيير جاء من نافذة أخرى أو انتهت الجلسة
-      if (busy || ev === 'INITIAL_SESSION') return; const id = s && s.user.id; if (id ? !user || id !== user.id : user && owner() !== user.id) return reload(); if (!id && user) { user = null; set(''); }
+      if (busy || guestOf || ev === 'INITIAL_SESSION') return; const id = s && s.user.id; if (id ? !user || id !== user.id : user && owner() !== user.id) return reload(); if (!id && user) { user = null; set(''); }
     }, 0));
   })().catch(e => { boot = null; throw e; }));
   async function enter(kind, email, password) {
@@ -61,8 +63,16 @@ G.Account = (player, prog, { store, kinds, levels, stars, changed, reload }) => 
     if (!user) return; busy = true; const id = user.id;
     try { clearTimeout(timer); if (running) await running; const ok = await sync(); if (owner() === id) { if (!ok) stash(id); own(null); wipe(); } user = null; state = ''; try { await sb.auth.signOut({ scope: 'local' }); } catch {} L.removeItem(AUTH); changed(true); } finally { busy = false; }
   }
-  async function resume() { if (!on || !L.getItem(AUTH)) return; busy = true; try { await client(); const s = check(await sb.auth.getSession()).session; if (s) await adopt(s.user); } catch { set('off'); } finally { busy = false; } }
+  /* ---------- كلمة مرور جديدة بالبريد ---------- */
+  async function forgot(email) { await client(); check(await sb.auth.resetPasswordForEmail(email, { redirectTo: G.location.origin + G.location.pathname })); }
+  async function land() {
+    busy = true; try { await client(); const s = check(await sb.auth.getSession()).session; clean(); if (!s) throw new Error('expired'); guestOf = s.user; recover('ok', s.user.email); } catch { clean(); recover('dead'); } finally { busy = false; }
+  }
+  const clean = () => G.history && G.history.replaceState(null, '', G.location.pathname + G.location.search);
+  async function renew(password) { busy = true; try { const d = check(await sb.auth.updateUser({ password })); guestOf = null; await adopt(d.user); } finally { busy = false; } }
+  async function abandon() { const g = guestOf; guestOf = null; if (!g) return; busy = true; try { if (owner() === g.id) await adopt(g); else { try { await sb.auth.signOut({ scope: 'local' }); } catch {} L.removeItem(AUTH); } } finally { busy = false; } }
+  async function resume() { if (fresh) return land(); if (dead) { clean(); recover('dead'); } if (!on || !L.getItem(AUTH)) return; busy = true; try { await client(); const s = check(await sb.auth.getSession()).session; if (s) await adopt(s.user); } catch { set('off'); } finally { busy = false; } }
   if (on && G.addEventListener) { G.addEventListener('online', () => user ? sync() : resume()); document.addEventListener('visibilitychange', () => { if (user && document.hidden) sync(); }); }
-  return { on, enter, leave, resume, sync, touch, get user() { return user; }, get state() { return state; } };
+  return { on, forgot, renew, abandon, enter, leave, resume, sync, touch, get user() { return user; }, get state() { return state; } };
 };
 })(typeof window !== 'undefined' ? window : globalThis);

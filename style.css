@@ -8,13 +8,13 @@ button,input{font:inherit;color:inherit}
 button:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:14px}
 .screen.on{display:flex}
-#name,#draw,#map,#gate,#account{background:#1b123666}
+#name,#draw,#map,#gate,#account,#reset{background:#1b123666}
 .sheet{background:var(--paper);border:3px solid var(--ink);border-radius:var(--torn);padding:26px 28px;width:min(430px,100%);text-align:center;box-shadow:0 18px 44px #1b123666}
 .sheet h1{font-size:64px}
 .sheet p{margin:6px 0 18px}
 .sheet label{font-weight:600;display:block;margin-bottom:6px}
 .sheet small{display:block;margin-top:16px;color:#5d5378}
-input[type=text],#account input{width:100%;font-size:22px;padding:10px 16px;border:3px solid var(--ink);border-radius:var(--torn);background:#fff;text-align:center;user-select:text;-webkit-user-select:text}
+input[type=text],#account input,#reset input{width:100%;font-size:22px;padding:10px 16px;border:3px solid var(--ink);border-radius:var(--torn);background:#fff;text-align:center;user-select:text;-webkit-user-select:text}
 .err{color:#c01443;min-height:26px;font-size:15px}
 .btn{border:3px solid var(--ink);background:#fff;border-radius:var(--torn);padding:9px 20px;font-weight:700;cursor:pointer;transition:transform .12s}
 .btn:hover{transform:rotate(-1deg)} .btn:active{transform:scale(.96)}
@@ -124,7 +124,8 @@ input[type=text],#account input{width:100%;font-size:22px;padding:10px 16px;bord
 
 /* الحساب */
 [hidden]{display:none!important}
-#account .sheet{max-height:100%;overflow:auto} #account h2{font-size:44px} #account p{overflow-wrap:anywhere} #account label{margin-top:8px} #account input{font-size:18px} #account .btn:disabled{opacity:.55}
+#account .sheet{max-height:100%;overflow:auto} #account h2,#reset h2{font-size:44px} #account p,#reset p{overflow-wrap:anywhere} #account label{margin-top:8px} #account input,#reset input{font-size:18px} #account .btn:disabled{opacity:.55}
 #haveAcct{margin:12px auto 0} .book header{flex-wrap:wrap}
 @media(max-height:480px){#account .sheet{padding:12px 24px;width:min(560px,100%)}#account h2{font-size:28px}#account .sheet p{margin:2px 0 6px}}
 .bag{font-weight:700;font-size:17px;white-space:pre-wrap;margin-top:6px} .bag:empty{display:none}
+.lnk{background:none;border:0;text-decoration:underline;cursor:pointer;padding:8px;margin-top:4px;font-size:15px} .lnk:disabled{opacity:.5;cursor:default} #acMsg{color:var(--ink)}
