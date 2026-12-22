@@ -25,7 +25,7 @@ class Quiz {
   pick(q, i) { if (this.s !== 'pick' || q !== this.drawer || !this.opts[i]) return; this.word = this.opts[i]; this.s = 'draw'; this.w.left = DRAW; this.hint = shuffle([...this.word].map((_, k) => k)); this.w.out.one(q.pid, { t: 'word', w: this.word }); this.w.state(); }
   // يُعيد true إن كان الكلام لا يجوز أن يظهر للجميع
   say(q, s) {
-    if (this.s !== 'draw') return false; const g = norm(s), w = norm(this.word); if (q === this.drawer) { this.w.u.tip(q, 'أنت الرسّام الآن، دع الرسم يتكلّم!'); return true; }
+    if (this.s !== 'draw') return false; const w = norm(this.word); let g = norm(s); if (g === 'ال' + w) g = w; if (q === this.drawer) { this.w.u.tip(q, 'أنت الرسّام الآن، دع الرسم يتكلّم!'); return true; }
     if (this.hits.includes(q.pid)) return g.includes(w); if (g !== w) { if (near(g, w)) this.w.u.tip(q, `«${s}» قريبة جدًّا!`); return false; }
     this.hits.push(q.pid); q.score += 30 + Math.round(70 * Math.max(0, this.w.left) / DRAW); const n = this.w.pl.size - 1; this.drawer.score += Math.round(80 / n); this.w.fan({ t: 'hit', pid: q.pid }); if (this.hits.length >= n) this.reveal(); else this.w.state(); return true;
   }

@@ -1,7 +1,7 @@
 /* العالم المشترك: الربط بين World/Mirror والشبكة والواجهة */
 const Party = (() => {
   const $ = id => document.getElementById(id), cid = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-3), EMO = ['👋', '😂', '❤️', '😮', '💃', '😢'], TEAM = ['#ffce3a', '#ff8fb0'];
-  let net = null, U = null, uni = null, M = null, me = null, meta = new Map(), code = '', hooks = {}, gs = null, inp = { dir: 0, j: 0, s: 0, gx: NaN, gy: NaN, tx: NaN }, sentAt = 0, frameAt = 0, holding = false, alive = false, tags = new Map(), av = null, name = '', busy = false, toastT = 0;
+  let net = null, U = null, uni = null, M = null, me = null, meta = new Map(), code = '', hooks = {}, gs = null, inp = { dir: 0, j: 0, s: 0, gx: NaN, gy: NaN, tx: NaN }, sentAt = 0, frameAt = 0, holding = false, alive = false, tags = new Map(), av = null, name = '', bag = () => ({}), busy = false, toastT = 0;
   const sim = () => (U ? U.mine && U.mine.sim : M), nameOf = pid => meta.get(pid)?.name || '';
 
   function shrink(src) { return new Promise(ok => { const im = new Image(); im.onload = () => { const h = 170, w = Math.max(24, Math.min(260, Math.round(im.width / im.height * h))), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h); const a = c.toDataURL('image/webp', .85); ok(a.length < 69000 ? a : null); }; im.onerror = () => ok(null); im.src = src; }); }
@@ -12,17 +12,17 @@ const Party = (() => {
     const pids = new Map(), n = new Net.Host(c, cid, epoch, {
       input: (id, b) => { const pid = pids.get(id); if (pid && U && b.byteLength === 24) U.input(pid, new Float32Array(b)); },
       joined: () => {}, left: id => { const pid = pids.get(id); pids.delete(id); if (pid && U) U.leave(pid); },
-      msg: (id, d) => { if (!U) return; const pid = pids.get(id); if (pid) U.command(pid, d); else if (d.t === 'hi') { const q = U.join(id, d.name, d.av); if (q) pids.set(id, q.pid); else n.send(id, { t: 'full' }); } },
+      msg: (id, d) => { if (!U) return; const pid = pids.get(id); if (pid) U.command(pid, d); else if (d.t === 'hi') { const q = U.join(id, d.name, d.av, d.bag); if (q) pids.set(id, q.pid); else n.send(id, { t: 'full' }); } },
       demote: () => { if (!alive) return; const k = code; drop(); alive = true; status('نعود إلى العالم...'); enter(() => client(k, 9000)); },
     });
     await n.open(fresh); if (!alive) { n.close(); return; } net = n; code = c; meta.clear();
-    U = new Universe({ local: got, send: (id, d) => n.send(id, d), snap: (ids, b) => ids.length && n.snapTo(ids.filter(x => x !== cid), b) }, cid); U.join(cid, name, av);
+    U = new Universe({ local: got, send: (id, d) => n.send(id, d), snap: (ids, b) => ids.length && n.snapTo(ids.filter(x => x !== cid), b) }, cid); U.join(cid, name, av, bag());
   }
 
   /* ---------- ضيف في العالم ---------- */
   async function client(c, timeout) {
     let C; C = new Net.Client(c, cid, name, { snap: b => { if (M) M.snap(b, performance.now()); }, msg: d => got(d), lost: () => { if (alive && net === C) migrate(); } });
-    await C.open(timeout); if (!alive) { C.close(); return; } net = C; code = c; U = null; meta.clear(); C.send({ t: 'hi', name, av });
+    await C.open(timeout); if (!alive) { C.close(); return; } net = C; code = c; U = null; meta.clear(); C.send({ t: 'hi', name, av, bag: bag() });
   }
   // الرسائل نفسها تصل إلى الجميع، وصاحب العالم يتجاهل ما يملكه أصلًا
   let mem = [], stars = new Set(), strokes = [], word = '';
@@ -34,6 +34,7 @@ const Party = (() => {
     else if (d.t === 'left') { const c = meta.get(d.pid); meta.delete(d.pid); if (c) toast(`غادر ${c.name}`); }
     else if (d.t === 'mem') mem = d.l;
     else if (d.t === 'arena') { gs = null; strokes = []; word = ''; if (U) { U.mine.sim.p = U.host.p; reload(); return; } M = new Mirror(d.key, d.n); M.delay = net && net.relay ? 240 : 95; for (const i of mem) if (meta.has(i)) M.addPlayer(meta.get(i)); M.p = M.ps.find(p => p.id === me) || M.ps[0]; }
+    else if (d.t === 'cup') { hooks.cup(); toast('🏆 كأس جديدة لك!'); }
     else if (d.t === 'full') { leave(); hooks.gate('هذا العالم ممتلئ (16 لاعبًا)'); }
     else if (d.t === 'tip') hooks.tip(d.s); else if (d.t === 'uni') { uni = d; $('wCount').textContent = d.n; hooks.uni(d); } else if (d.t === 'pro') hooks.pro(d.p, d.s, me);
     else if (!U && !M) return;
@@ -42,8 +43,8 @@ const Party = (() => {
     else if (d.t === 'say' || d.t === 'emo') fan(d); else if (d.t === 'gs') state(d);
     else if (d.t === 'ink') inkAdd(d); else if (d.t === 'board') boardSet(d.u); else if (d.t === 'pick') { word = ''; hooks.pick(d.l); } else if (d.t === 'word') { word = d.w; if (gs) state(gs); }
     else if (d.t === 'hit') { toast(`✅ إجابة صحيحة: ${nameOf(d.pid)}`); hooks.sound && hooks.sound('take'); }
-    else if (d.t === 'stars') { stars = new Set(d.l); View.setStars(stars); hooks.stars(stars.size, sim().L.stars.length); }
-    else if (d.t === 'star') { stars.add(d.i); View.setStars(stars); const N = sim().L.stars.length; hooks.stars(d.n, N); toast(d.n === N ? 'جمعتم كلّ النجوم! ⭐' : `⭐ ${nameOf(d.pid)} وجد نجمة`); hooks.sound && hooks.sound('take'); }
+    else if (d.t === 'stars') { stars = new Set(d.l); View.setStars(stars); hooks.stars(stars.size, sim().L.stars.length, d.r); }
+    else if (d.t === 'star') { const N = sim().L.stars.length, mine = d.pid === me; if (mine) { stars.add(d.i); View.setStars(stars); hooks.star(d.i, N); hooks.stars(d.n, N); } toast(mine ? (d.n === N ? 'جمعت كلّ النجوم! ⭐' : `⭐ نجمة لك: ${d.n}/${N}`) : d.n === N ? `⭐ ${nameOf(d.pid)} جمع كلّ النجوم!` : `⭐ ${nameOf(d.pid)} وجد نجمة`); hooks.sound && hooks.sound('take'); }
     else if (U) return;
     else if (d.t === 'objs') d.l.forEach(o => M.addObj(o, M.ready));
     else if (d.t === 'ropes') M.ropes = d.l.map(([a, id]) => ({ a, obj: M.map.get(id), burn: 0 })).filter(r => r.obj);
@@ -58,7 +59,7 @@ const Party = (() => {
   function drop() { const n = net; net = null; U = null; M = null; hooks.pro && hooks.pro(null); me = null; holding = false; if (n) n.close(); }
   function leave() { alive = false; drop(); gs = null; for (const t of tags.values()) t.remove(); tags.clear(); $('tags').innerHTML = ''; status(''); $('banner').className = 'banner'; }
   async function enter(f) { if (busy) return; busy = true; try { await f(); status(''); if (alive) hooks.entered(code); } catch (e) { if (!['nf','net','taken'].includes(e.message)) console.error(e); leave(); hooks.gate({ nf: 'لا يوجد عالم بهذا الرمز الآن', taken: 'الرمز مستعمل، حاول مرّة أخرى' }[e.message] || 'تعذّر الاتصال. تحقّق من الإنترنت ثم حاول من جديد'); } finally { busy = false; } }
-  async function start(kind, c, who) { name = who.name; av = who.avatar ? await shrink(who.avatar.sprite) : null; alive = true; status(kind === 'new' ? 'نصنع عالمك...' : 'ندخل إلى العالم...'); await enter(async () => { if (kind === 'new') { for (let i = 0; ; i++) try { return await host(newCode(), Date.now(), true); } catch (e) { if (e.message !== 'taken' || i > 3) throw e; } } await client(c, 8000); }); }
+  async function start(kind, c, who, own) { name = who.name; if (own) bag = own; av = who.avatar ? await shrink(who.avatar.sprite) : null; alive = true; status(kind === 'new' ? 'نصنع عالمك...' : 'ندخل إلى العالم...'); await enter(async () => { if (kind === 'new') { for (let i = 0; ; i++) try { return await host(newCode(), Date.now(), true); } catch (e) { if (e.message !== 'taken' || i > 3) throw e; } } await client(c, 8000); }); }
 
   /* ---------- الواجهة ---------- */
   function reload() { for (const t of tags.values()) t.remove(); tags.clear(); View.load(sim()); inp.tx = NaN; inp.gx = inp.gy = NaN; holding = false; hooks.arena(sim().L); }

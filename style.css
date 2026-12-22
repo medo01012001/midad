@@ -127,3 +127,4 @@ input[type=text],#account input{width:100%;font-size:22px;padding:10px 16px;bord
 #account .sheet{max-height:100%;overflow:auto} #account h2{font-size:44px} #account p{overflow-wrap:anywhere} #account label{margin-top:8px} #account input{font-size:18px} #account .btn:disabled{opacity:.55}
 #haveAcct{margin:12px auto 0} .book header{flex-wrap:wrap}
 @media(max-height:480px){#account .sheet{padding:12px 24px;width:min(560px,100%)}#account h2{font-size:28px}#account .sheet p{margin:2px 0 6px}}
+.bag{font-weight:700;font-size:17px;white-space:pre-wrap;margin-top:6px} .bag:empty{display:none}

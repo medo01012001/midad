@@ -3,7 +3,9 @@
 const $ = id => document.getElementById(id), read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const player = read('dounia_player_v1', { name: '', avatar: null }), prog = read('dounia_v3', { dots: {}, words: read('dounia_v2', {}).words || [], mute: false });
 const save = () => { write('dounia_player_v1', player); write('dounia_v3', prog); acct.touch(); };
-const acct = Account(player, prog, { store: () => { write('dounia_player_v1', player); write('dounia_v3', prog); }, kinds: WORDS.map(w => w.kind), levels: LEVELS.length, changed: full => account(full), reload: () => location.reload() });
+prog.cups = prog.cups || {}; prog.stars = prog.stars || { r: 0, l: [] };
+const STARS = ARENAS.world.stars.length, cups = () => Object.values(prog.cups).reduce((a, b) => a + b, 0), bag = () => ({ s: prog.stars.l, r: prog.stars.r, c: cups() });
+const acct = Account(player, prog, { store: () => { write('dounia_player_v1', player); write('dounia_v3', prog); }, kinds: WORDS.map(w => w.kind), levels: LEVELS.length, stars: STARS, changed: full => account(full), reload: () => location.reload() });
 let sim, idx = 0, screen = 'name', mode = 'hand', acc = 0, last = 0, stroke = null, down = null, wordAt = null, overT = 0, tipT = 0;
 
 /* ---------- الصوت ---------- */
@@ -29,7 +31,7 @@ $('editHero').onclick = () => { show('draw'); Avatar.load(player.avatar && playe
 const open = i => i === 0 || prog.dots[i - 1] || prog.dots[i];
 const dotsHtml = n => [1, 2, 3].map(k => `<i class="${k <= n ? 'f' : ''}"></i>`).join('');
 function buildMap() {
-  $('mapHero').src = player.avatar.sprite; $('mapName').textContent = player.name; const box = $('chapters'); box.innerHTML = '';
+  $('mapHero').src = player.avatar.sprite; $('mapName').textContent = player.name; $('mapBag').textContent = [cups() && `🏆 ${cups()}`, (prog.stars.r || prog.stars.l.length) && `⭐ ${prog.stars.l.length}/${STARS}`, prog.stars.r && `🌟 ${prog.stars.r}`].filter(Boolean).join('   '); $('mapBag').title = 'كؤوسك ونجومك في العالم المشترك'; const box = $('chapters'); box.innerHTML = '';
   CHAPTERS.forEach((c, k) => { const s = document.createElement('section'); s.className = 'chap'; s.innerHTML = `<h2>${c}</h2><div class="pages"></div>`; LEVELS.forEach((L, i) => { if (L.ch !== k) return; const b = document.createElement('button'), t = View.THEMES[k]; b.className = 'page'; b.disabled = !open(i); b.style.background = [t.accent, t.strata[1], t.water[2], t.cloud, t.strata[0]][i % 5] === '#6a2a68' ? '#ffb7a0' : [t.accent, t.strata[1], t.water[2], t.cloud, t.strata[0]][i % 5]; b.innerHTML = `<b>${i + 1}</b><span>${L.name}</span><div class="dots">${dotsHtml(prog.dots[i] || 0)}</div>`; b.onclick = () => { audio(); start(i); }; s.lastChild.append(b); }); box.append(s); });
 }
 
@@ -164,7 +166,9 @@ Party.hooks = {
   arena: L => { online = true; document.body.classList.toggle('ingame', !L.hub); document.body.classList.toggle('guess', !!L.board); quiz(null); for (const k of ['atlasBox', 'near']) $(k).classList.remove('on'); sim = Party.sim || sim; down = stroke = null; $('gamesBox').classList.remove('on'); $('over').classList.remove('on'); show('play'); setMode('hand'); tip(L.tip, 8); const t = $('title'); t.textContent = L.name; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); },
   quiz, pick: l => { const b = $('picks'); b.innerHTML = ''; l.forEach((w, i) => { const e = document.createElement('button'); e.textContent = w; e.onclick = () => { audio(); Party.act.pick(i); $('pickBox').classList.remove('on'); }; b.append(e); }); $('pickBox').classList.add('on'); SFX.take && SFX.take({}); },
   uni: u => { $('gamesP').textContent = u.g ? `لعبة جارية الآن: ${GAMES[u.g].name}` : u.n - u.away.length < 2 ? 'ادعُ صديقًا لتفتح كلّ الألعاب' : 'اقترح لعبة، ولن يدخلها إلا من وافق'; $('glist').querySelectorAll('button').forEach(b => b.disabled = !!u.g || u.n - u.away.length < GAMES[b.dataset.g].min); pals(); },
-  stars: (n, all) => { $('starN').textContent = `⭐ ${n}/${all}`; },
+  stars: (n, all) => { $('starN').textContent = `⭐ ${n}/${all}` + (prog.stars.r ? `  🌟 ${prog.stars.r}` : ''); },
+  star: (i, all) => { const s = prog.stars; if (!s.l.includes(i)) s.l.push(i); if (s.l.length >= all) prog.stars = { r: s.r + 1, l: [] }; save(); },
+  cup: () => { prog.dev = prog.dev || Math.random().toString(36).slice(2, 8); prog.cups[prog.dev] = (prog.cups[prog.dev] || 0) + 1; save(); },
   pro: (P, s, me) => {                          // بطاقة الاتّفاق
     proNow = P; $('pro').classList.toggle('on', !!P && !(sim && sim.multi && !sim.L.hub)); if (s) tip(s, 4); if (!P) return; const G = GAMES[P.g], go = P.phase === 'go', yes = P.yes.includes(me);
     $('proT').textContent = go ? `${G.icon} ${G.name} تبدأ بعد ${P.left}` : P.by === me ? `${G.icon} اقترحت: ${G.name} (${P.left})` : `${G.icon} ${Party.names(P.by)} يقترح: ${G.name} (${P.left})`;
@@ -177,8 +181,8 @@ for (const g in GAMES) { const G = GAMES[g], b = document.createElement('button'
 Party.EMO.forEach((e, i) => { const b = document.createElement('button'); b.textContent = e; b.onclick = () => { Party.act.emo(i); $('emos').classList.remove('on'); }; $('emos').append(b); });
 $('games').onclick = () => $('gamesBox').classList.add('on'); $('gClose').onclick = () => $('gamesBox').classList.remove('on'); $('aEmo').onclick = () => $('emos').classList.toggle('on'); $('aSay').onclick = talk;
 $('aJump').onpointerdown = e => { e.preventDefault(); audio(); Party.act.jump(); }; $('aShove').onpointerdown = e => { e.preventDefault(); audio(); Party.act.shove(); };
-$('toGate').onclick = () => { audio(); gate(); }; $('gBack').onclick = () => show('map'); $('gNew').onclick = () => { audio(); $('gErr').textContent = ''; Party.start('new', '', player); };
-$('gForm').onsubmit = e => { e.preventDefault(); audio(); const c = $('gCode').value.trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) { $('gErr').textContent = 'الرمز أربعة حروف لاتينيّة'; return; } $('gCode').blur(); $('gErr').textContent = ''; Party.start('join', c, player); };
+$('toGate').onclick = () => { audio(); gate(); }; $('gBack').onclick = () => show('map'); $('gNew').onclick = () => { audio(); $('gErr').textContent = ''; Party.start('new', '', player, bag); };
+$('gForm').onsubmit = e => { e.preventDefault(); audio(); const c = $('gCode').value.trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) { $('gErr').textContent = 'الرمز أربعة حروف لاتينيّة'; return; } $('gCode').blur(); $('gErr').textContent = ''; Party.start('join', c, player, bag); };
 $('invite').onclick = async () => { const u = location.href; try { if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ title: 'مِداد', text: 'تعال إلى عالمي في لعبة مِداد', url: u }); else { await navigator.clipboard.writeText(u); tip('نُسخ رابط الدعوة، أرسله إلى أصدقائك'); } } catch { tip('رمز العالم: ' + Party.code); } };
 const invited = (new URLSearchParams(location.search).get('w') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 

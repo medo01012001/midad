@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rakkas&family=Readex+Pro:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 <canvas id="stage"></canvas>
@@ -53,6 +53,7 @@
 <section class="screen" id="map">
   <div class="book">
     <header><h1>مِداد</h1><button class="btn main world" id="toGate">🌍 العالم المشترك</button><button class="btn small" id="toAcct" hidden></button><button class="btn small" id="editHero"><img id="mapHero" alt=""><span id="mapName"></span></button></header>
+    <div class="bag" id="mapBag"></div>
     <div id="chapters"></div>
   </div>
 </section>
@@ -61,7 +62,7 @@
   <div class="sheet">
     <h2>حسابي</h2>
     <form id="acForm"><div id="acIn">
-      <p>احفظ مراحلك وشخصيتك ببريدك، وتابع اللعب من أيّ جهاز. ما أنجزته هنا ينضمّ إلى حسابك.</p>
+      <p>احفظ مراحلك وشخصيتك ونجومك وكؤوسك ببريدك، وتابع اللعب من أيّ جهاز. ما أنجزته هنا ينضمّ إلى حسابك.</p>
       <label for="acMail">البريد الإلكترونيّ</label><input id="acMail" type="email" autocomplete="email" dir="ltr" maxlength="120">
       <label for="acPass">كلمة المرور</label><input id="acPass" type="password" autocomplete="current-password" dir="ltr" maxlength="72">
       <div class="err" id="acErr" role="alert"></div>
@@ -115,18 +116,18 @@
 
 <script src="lib/three.min.js"></script>
 <script src="lib/planck.min.js"></script>
-<script src="js/sim.js?v=14"></script>
-<script src="js/words.js?v=14"></script>
-<script src="js/levels.js?v=14"></script>
-<script src="js/render.js?v=14"></script>
-<script src="js/avatar.js?v=14"></script>
-<script src="js/config.js?v=14"></script>
-<script src="js/net.js?v=14"></script>
-<script src="js/arenas.js?v=14"></script>
-<script src="js/quiz.js?v=14"></script>
-<script src="js/world.js?v=14"></script>
-<script src="js/party.js?v=14"></script>
-<script src="js/account.js?v=14"></script>
-<script src="js/main.js?v=14"></script>
+<script src="js/sim.js?v=15"></script>
+<script src="js/words.js?v=15"></script>
+<script src="js/levels.js?v=15"></script>
+<script src="js/render.js?v=15"></script>
+<script src="js/avatar.js?v=15"></script>
+<script src="js/config.js?v=15"></script>
+<script src="js/net.js?v=15"></script>
+<script src="js/arenas.js?v=15"></script>
+<script src="js/quiz.js?v=15"></script>
+<script src="js/world.js?v=15"></script>
+<script src="js/party.js?v=15"></script>
+<script src="js/account.js?v=15"></script>
+<script src="js/main.js?v=15"></script>
 </body>
 </html>

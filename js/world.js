@@ -16,7 +16,7 @@ let SER = 0;
 class World {
   // hub: العالم المفتوح. غير ذلك: مباراة لها أعضاؤها، تعيش بجانبه وتنتهي وحدها
   constructor(u, game, members) {
-    this.u = u; this.pl = new Map(); this.hub = !game; this.game = game || null; this.phase = 'free'; this.left = 0; this.nSnap = 0; this.acc = 0; this.last = new Map(); this.back = []; this.stars = new Set(); this.stage = 0;
+    this.u = u; this.pl = new Map(); this.hub = !game; this.game = game || null; this.phase = 'free'; this.left = 0; this.nSnap = 0; this.acc = 0; this.last = new Map(); this.back = []; this.stage = 0;
     this.out = { all: d => { for (const q of [...this.pl.values()]) u.send(q, d); }, one: (pid, d) => { const q = this.pl.get(pid); if (q) u.send(q, d); }, snap: b => u.net.snap([...this.pl.values()].map(q => q.cid), b) };
     if (this.hub) this.load('world'); else { for (const q of members) { q.world = this; this.pl.set(q.pid, q); } this.begin(); }
   }
@@ -26,7 +26,7 @@ class World {
   }
   spot(q) { const L = this.sim.L, n = [...this.pl.keys()].indexOf(q.pid), m = Math.max(1, this.pl.size - 1); if (this.hub) { if (q.home) { const h = q.home; q.home = null; return h; } return [L.start[0] + n % 6 - 2.5, 0]; } if (this.key === 'ball') return [q.team ? 21 + n % 3 * 1.2 : 7 - n % 3 * 1.2, 0]; return [L.start[0] + (L.start[0] > L.w * .4 ? (n / m - .5) * L.spread * 2 : n % 6 / 6 * L.spread), L.start[1]]; }
   enter(q) { q.out = q.done = false; q.score = 0; q.cp = null; const [x, y] = this.spot(q); q.p = this.sim.addPlayer(q.pid, x, y); q.p.av = q.av; q.p.name = q.name; q.p.team = q.team; q.p.safe = this.sim.t + (this.key === 'rain' ? 4 : 2); }
-  welcome(q) { const S = this.sim, l = S.objs.map(describe), send = d => this.u.send(q, d); send({ t: 'mem', l: [...this.pl.keys()] }); send({ t: 'arena', key: this.key, n: this.serial }); for (let i = 0; i < l.length; i += 30) send({ t: 'objs', l: l.slice(i, i + 30) }); send({ t: 'ropes', l: S.ropes.map(r => [r.a, r.obj.id]) }); send({ t: 'go' }); if (this.hub) send({ t: 'stars', l: [...this.stars] }); if (this.gs) send(this.gs); }
+  welcome(q) { const S = this.sim, l = S.objs.map(describe), send = d => this.u.send(q, d); send({ t: 'mem', l: [...this.pl.keys()] }); send({ t: 'arena', key: this.key, n: this.serial }); for (let i = 0; i < l.length; i += 30) send({ t: 'objs', l: l.slice(i, i + 30) }); send({ t: 'ropes', l: S.ropes.map(r => [r.a, r.obj.id]) }); send({ t: 'go' }); if (this.hub) send({ t: 'stars', l: [...q.stars], r: q.rounds }); if (this.gs) send(this.gs); }
   add(q) { q.world = this; this.pl.set(q.pid, q); this.enter(q); for (const z of this.pl.values()) if (z !== q) this.u.send(z, { t: 'in', pid: q.pid }); this.welcome(q); this.state(); }
   remove(q) { for (const z of this.pl.values()) if (z !== q) this.u.send(z, { t: 'out', pid: q.pid }); this.sim.dropPlayer(q.p); this.pl.delete(q.pid); q.world = null; if (this.pl.size) this.state(); }
   state(extra) { const d = { t: 'gs', phase: this.phase, g: this.game, left: Math.ceil(this.left), rows: [...this.pl.values()].map(q => [q.pid, Math.floor(q.score), q.team, q.out ? 1 : 0, q.done ? 1 : 0, q.cups || 0]), goals: this.goals, q: this.quiz ? this.quiz.view() : undefined, ...extra }; this.gs = d; this.out.all(d); }
@@ -51,7 +51,7 @@ class World {
 
   /* ---------- الألعاب ---------- */
   begin() { const G = GAMES[this.game]; if (this.game === 'ball') { let n = 0; for (const q of this.pl.values()) q.team = n++ % 2; } this.goals = [0, 0]; this.finish = []; this.phase = 'play'; if (!this.stage) this.left = G.time; this.load(G.arenas[this.stage]); if (this.game === 'guess') this.quiz = new Quiz(this); else this.state(); }
-  end(text, winners) { if (this.phase !== 'play') return; for (const q of winners) q.cups = (q.cups || 0) + 1; this.phase = 'end'; this.left = 6; this.state({ text, win: winners.map(q => q.pid) }); this.sim.emit('party', {}); }
+  end(text, winners) { if (this.phase !== 'play') return; for (const q of winners) { q.cups = (q.cups || 0) + 1; this.u.send(q, { t: 'cup' }); } this.phase = 'end'; this.left = 6; this.state({ text, win: winners.map(q => q.pid) }); this.sim.emit('party', {}); }
   home() { this.over = true; this.u.finish(this); }
   reach(p) { const q = this.pl.get(p.id); if (!q || q.done || this.phase !== 'play') return; if (this.game === 'race') { q.done = true; this.finish.push(q); q.score = this.finish.length; this.sim.emit('spark', { x: p.body.getPosition().x, y: 2 }); this.state(); } }
   rules(dt) {
@@ -79,8 +79,10 @@ class World {
   }
   near(c) { let b = null, m = 1e9; for (const z of this.sim.L.places) { const d = Math.abs(z.x - c.x) + Math.abs(z.y - c.y) * .5; if (d < m) { m = d; b = z; } } return [b.x + Math.random() - .5, b.y]; }
   roam(dt) {                                     // حياة العالم المفتوح: النجوم، وعودة الأشياء إلى أماكنها
-    const S = this.sim, L = S.L; for (const q of this.pl.values()) if (!q.p.dead) { const c = q.p.body.getPosition(); L.stars.forEach(([x, y], i) => { if (!this.stars.has(i) && Math.abs(c.x - x) < .9 && Math.abs(c.y - y) < 1.35) { this.stars.add(i); this.fan({ t: 'star', i, pid: q.pid, n: this.stars.size }); if (this.stars.size === L.stars.length) { S.emit('party', {}); this.starT = 12; } } }); }
-    if (this.starT > 0 && (this.starT -= dt) <= 0) { this.stars.clear(); this.fan({ t: 'stars', l: [] }); }
+    const S = this.sim, L = S.L; for (const q of this.pl.values()) {      // لكلّ لاعب نجومه، ومن أكملها تعود له بعد قليل في جولة جديدة
+      if (!q.p.dead) { const c = q.p.body.getPosition(); L.stars.forEach(([x, y], i) => { if (!q.stars.has(i) && Math.abs(c.x - x) < .9 && Math.abs(c.y - y) < 1.35) { q.stars.add(i); this.fan({ t: 'star', i, pid: q.pid, n: q.stars.size }); if (q.stars.size === L.stars.length) { S.emit('party', {}); q.rounds++; q.starT = 12; } } }); }
+      if (q.starT > 0 && (q.starT -= dt) <= 0) { q.stars.clear(); this.u.send(q, { t: 'stars', l: [], r: q.rounds }); }
+    }
     if ((this.sweep = (this.sweep || 0) + dt) > 2) { this.sweep = 0; for (const o of S.objs) if (o.preset && o.src && o.body.isDynamic() && !o.seesaw && o.kind !== 'blob') { const c = o.body.getPosition(); o.lost = Math.hypot(c.x - o.src.x, c.y - o.src.y) > 9 && !S.held(o) && o.body.getLinearVelocity().length() < .3 ? (o.lost || 0) + 2 : 0; if (o.lost > 60) { o.lost = 0; o.body.setTransform({ x: o.src.x, y: o.src.y + .3 }, 0); o.body.setAwake(true); } } }
   }
   floor(x) { let y = -9; for (const [gx, gy, gw] of this.sim.L.g) if (x > gx && x < gx + gw && gy < 4) y = Math.max(y, gy); return y; }
@@ -113,8 +115,9 @@ class Universe {
   tip(q, s) { this.send(q, { t: 'tip', s }); }
   get host() { for (const q of this.pl.values()) if (q.cid === this.hostCid) return q; } get mine() { const q = this.host; return q && q.world; }
   card(q) { return { pid: q.pid, cid: q.cid, name: q.name, av: q.av }; }
-  join(cid, name, av) {
-    let pid = 1; while (this.pl.has(pid)) pid++; if (this.pl.size >= 16) return null; const q = { pid, cid, name: cleanName(name), av: okAv(av), team: pid % 2, inp: { dir: 0, jn: 0, sn: 0 }, score: 0 };
+  join(cid, name, av, bag) {               // bag: ما جمعه اللاعب من قبل {s: نجوم الجولة، r: الجولات، c: الكؤوس}
+    const b = bag && typeof bag === 'object' ? bag : {}, int = v => Number.isInteger(v) && v > 0 ? Math.min(v, 99999) : 0, all = ARENAS.world.stars.length;
+    let pid = 1; while (this.pl.has(pid)) pid++; if (this.pl.size >= 16) return null; const q = { pid, cid, name: cleanName(name), av: okAv(av), team: pid % 2, inp: { dir: 0, jn: 0, sn: 0 }, score: 0, cups: int(b.c), rounds: int(b.r), stars: new Set((Array.isArray(b.s) ? b.s : []).slice(0, all).filter(i => Number.isInteger(i) && i >= 0 && i < all)) }; if (q.stars.size === all) q.stars.clear();
     this.all({ t: 'join', p: this.card(q), fresh: 1 }); this.pl.set(pid, q); this.send(q, { t: 'you', pid }); for (const z of this.pl.values()) this.send(q, { t: 'join', p: this.card(z) }); this.hub.add(q); this.news(); if (this.pro) this.tell(); return q;
   }
   leave(pid) { const q = this.pl.get(pid); if (!q) return; if (q.world) q.world.remove(q); this.pl.delete(pid); this.all({ t: 'left', pid }); this.tidy(); this.drop(pid); }

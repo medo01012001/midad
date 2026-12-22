@@ -2,7 +2,7 @@
 (function (G) {
 const TB = 'midad_saves', OWNER = 'dounia_owner', STASH = 'dounia_stash_', AUTH = 'midad-auth-v1';
 const check = r => { if (r.error) throw r.error; return r.data; };
-G.Account = (player, prog, { store, kinds, levels, changed, reload }) => {
+G.Account = (player, prog, { store, kinds, levels, stars, changed, reload }) => {
   const C = G.ACCOUNT_CONFIG || {}, on = !!(C.url && C.key), L = G.localStorage;
   let sb = null, user = null, busy = false, timer = 0, running = null, again = false, state = '';
   const owner = () => L.getItem(OWNER), own = id => id ? L.setItem(OWNER, id) : L.removeItem(OWNER);
@@ -13,22 +13,26 @@ G.Account = (player, prog, { store, kinds, levels, changed, reload }) => {
     if (!p || typeof p !== 'object') return; const d = p.dots || {};
     for (let i = 0; i < levels; i++) { const n = Math.min(3, Math.max(0, d[i] | 0)); if (n > (prog.dots[i] || 0)) prog.dots[i] = n; }
     if (Array.isArray(p.words)) for (const k of p.words) if (kinds.includes(k) && !prog.words.includes(k)) prog.words.push(k);
+    // الكؤوس: عدّاد لكلّ جهاز، والمجموع هو الحصيلة، فلا تضيع كأس ولا تُحسب مرّتين
+    for (const [k, v] of Object.entries(p.cups && typeof p.cups === 'object' ? p.cups : {})) if (/^[a-z0-9]{1,8}$/.test(k) && Number.isInteger(v) && v > 0 && v < 1e5) prog.cups[k] = Math.max(prog.cups[k] || 0, v);
+    const s = p.stars; if (s && Array.isArray(s.l)) { const r = Number.isInteger(s.r) && s.r > 0 ? Math.min(s.r, 99999) : 0, l = s.l.filter(i => Number.isInteger(i) && i >= 0 && i < stars), me = prog.stars; if (r > me.r) prog.stars = { r, l: [...new Set(l)] }; else if (r === me.r) { me.l = [...new Set([...me.l, ...l])]; if (me.l.length >= stars) prog.stars = { r: r + 1, l: [] }; } }
   }
   const img = s => typeof s === 'string' && s.startsWith('data:image/png;base64,');
   function wear(p, at) { if (!p || !p.avatar || !img(p.avatar.sprite) || !img(p.avatar.full)) return; player.name = String(p.name || '').slice(0, 14); player.avatar = { sprite: p.avatar.sprite, full: p.avatar.full }; player.at = at; }
-  function wipe() { player.name = ''; player.avatar = null; delete player.at; prog.dots = {}; prog.words = []; store(); }
-  function stash(id) { L.setItem(STASH + id, JSON.stringify({ player, dots: prog.dots, words: prog.words })); }
+  function wipe() { player.name = ''; player.avatar = null; delete player.at; prog.dots = {}; prog.words = []; prog.cups = {}; prog.stars = { r: 0, l: [] }; delete prog.dev; store(); }
+  const pack = () => ({ dots: { ...prog.dots }, words: prog.words.slice(), cups: { ...prog.cups }, stars: { r: prog.stars.r, l: prog.stars.l.slice() } });
+  function stash(id) { L.setItem(STASH + id, JSON.stringify({ player, ...pack() })); }
   function unstash(id) { let s; try { s = JSON.parse(L.getItem(STASH + id)); } catch {} if (!s) return; merge(s); if (!player.avatar) wear(s.player, s.player.at || 0); store(); L.removeItem(STASH + id); }
 
   /* ---------- المزامنة ---------- */
-  const same = (a, b) => { const f = p => JSON.stringify([Array.from({ length: levels }, (_, i) => p && p.dots && p.dots[i] || 0), (p && p.words || []).slice().sort()]); return f(a) === f(b); };
+  const same = (a, b) => { const f = p => JSON.stringify([Array.from({ length: levels }, (_, i) => p && p.dots && p.dots[i] || 0), (p && p.words || []).slice().sort(), Object.entries(p && p.cups || {}).sort(), p && p.stars && p.stars.r || 0, (p && p.stars && p.stars.l || []).slice().sort()]); return f(a) === f(b); };
   async function once() {
     const id = user.id, live = () => { if (!user || user.id !== id) throw new Error('changed'); };
     const row = check(await sb.from(TB).select('progress,player_at').eq('user_id', id).maybeSingle()); live();
     const guest = owner() !== id, at = row ? +row.player_at : 0; let look = null;
     if (at && (guest || !player.avatar || at > (player.at || 0))) { look = check(await sb.from(TB).select('player,player_at').eq('user_id', id).maybeSingle()); live(); }
     if (row) merge(row.progress); if (look) wear(look.player, +look.player_at); own(id); store();
-    const up = { user_id: id }; let push = !row || !same(prog, row.progress); up.progress = { dots: { ...prog.dots }, words: prog.words.slice() };
+    const up = { user_id: id }; let push = !row || !same(prog, row.progress); up.progress = pack();
     if (player.avatar && !look && (!at || (player.at || 0) > at)) { if (!player.at) { player.at = Date.now(); store(); } up.player = { name: player.name, avatar: player.avatar }; up.player_at = player.at; push = true; }
     if (push) check(await sb.from(TB).upsert(up)); live(); changed(true);
   }
