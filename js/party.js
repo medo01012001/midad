@@ -25,19 +25,23 @@ const Party = (() => {
     await C.open(timeout); if (!alive) { C.close(); return; } net = C; code = c; U = null; meta.clear(); C.send({ t: 'hi', name, av });
   }
   // الرسائل نفسها تصل إلى الجميع، وصاحب العالم يتجاهل ما يملكه أصلًا
-  let mem = [], stars = new Set();
+  let mem = [], stars = new Set(), strokes = [], word = '';
+  function inkAdd(d) { if (d.n || !strokes.length) strokes.push({ c: d.c, w: d.w, p: [] }); const s = strokes[strokes.length - 1], n = s.p.length; s.p.push(...d.p); View.boardInk(s, n); }
+  function boardSet(u) { if (u) strokes.pop(); else strokes = []; View.boardAll(strokes); }
   function got(d) {
     if (d.t === 'you') me = d.pid;
     else if (d.t === 'join') { meta.set(d.p.pid, d.p); if (d.fresh) { toast(`انضمّ ${d.p.name} إلى العالم`); hooks.sound && hooks.sound('take'); } }
     else if (d.t === 'left') { const c = meta.get(d.pid); meta.delete(d.pid); if (c) toast(`غادر ${c.name}`); }
     else if (d.t === 'mem') mem = d.l;
-    else if (d.t === 'arena') { gs = null; if (U) { U.mine.sim.p = U.host.p; reload(); return; } M = new Mirror(d.key, d.n); M.delay = net && net.relay ? 240 : 95; for (const i of mem) if (meta.has(i)) M.addPlayer(meta.get(i)); M.p = M.ps.find(p => p.id === me) || M.ps[0]; }
+    else if (d.t === 'arena') { gs = null; strokes = []; word = ''; if (U) { U.mine.sim.p = U.host.p; reload(); return; } M = new Mirror(d.key, d.n); M.delay = net && net.relay ? 240 : 95; for (const i of mem) if (meta.has(i)) M.addPlayer(meta.get(i)); M.p = M.ps.find(p => p.id === me) || M.ps[0]; }
     else if (d.t === 'full') { leave(); hooks.gate('هذا العالم ممتلئ (16 لاعبًا)'); }
     else if (d.t === 'tip') hooks.tip(d.s); else if (d.t === 'uni') { uni = d; $('wCount').textContent = d.n; hooks.uni(d); } else if (d.t === 'pro') hooks.pro(d.p, d.s, me);
     else if (!U && !M) return;
     else if (d.t === 'in') { if (U) { const p = player(d.pid); if (p) View.addHero(p, p.av); } else if (M.ready && meta.has(d.pid)) { const p = M.addPlayer(meta.get(d.pid)); if (p) View.addHero(p, p.av); } }
     else if (d.t === 'out') { const p = player(d.pid); if (p) { View.dropHero(p); if (!U) M.ps.splice(M.ps.indexOf(p), 1); } }
     else if (d.t === 'say' || d.t === 'emo') fan(d); else if (d.t === 'gs') state(d);
+    else if (d.t === 'ink') inkAdd(d); else if (d.t === 'board') boardSet(d.u); else if (d.t === 'pick') { word = ''; hooks.pick(d.l); } else if (d.t === 'word') { word = d.w; if (gs) state(gs); }
+    else if (d.t === 'hit') { toast(`✅ إجابة صحيحة: ${nameOf(d.pid)}`); hooks.sound && hooks.sound('take'); }
     else if (d.t === 'stars') { stars = new Set(d.l); View.setStars(stars); hooks.stars(stars.size, sim().L.stars.length); }
     else if (d.t === 'star') { stars.add(d.i); View.setStars(stars); const N = sim().L.stars.length; hooks.stars(d.n, N); toast(d.n === N ? 'جمعتم كلّ النجوم! ⭐' : `⭐ ${nameOf(d.pid)} وجد نجمة`); hooks.sound && hooks.sound('take'); }
     else if (U) return;
@@ -66,9 +70,9 @@ const Party = (() => {
   function state(d) {
     gs = d; const G = GAMES[d.g], b = $('banner'); b.className = 'banner' + (d.phase === 'free' ? '' : ' on ' + d.phase); const nm = nameOf;
     if (d.phase === 'end') { b.innerHTML = '<strong></strong><span></span>'; b.firstChild.textContent = d.text || ''; b.lastChild.textContent = 'نعود إلى العالم...'; if (d.left > 5) hooks.sound && hooks.sound('win'); }
-    else if (d.phase === 'play') { const T = `${Math.floor(d.left / 60)}:${String(d.left % 60).padStart(2, '0')}`; let s = ''; if (d.g === 'ball') s = `أصفر ${d.goals[0]} : ${d.goals[1]} ورديّ`; else if (d.g === 'king') s = d.rows.slice().sort((a, b) => b[1] - a[1]).slice(0, 3).map(r => `${nm(r[0])} ${r[1]}`).join('  •  '); else if (d.g === 'rain') s = `الباقون: ${d.rows.filter(r => !r[3]).length}`; else if (d.g === 'race') s = d.rows.filter(r => r[4]).sort((a, b) => a[1] - b[1]).slice(0, 3).map(r => `${r[1]}. ${nm(r[0])}`).join('  ') || 'إلى المحبرة!'; else s = `عند المحبرة: ${d.rows.filter(r => r[4]).length}/${d.rows.length}`; b.innerHTML = '<strong></strong><span></span>'; b.firstChild.textContent = T; b.lastChild.textContent = s; }
-    for (const r of d.rows) { const p = player(r[0]); if (p) { p.team = r[2]; const t = tag(p); t.style.setProperty('--c', d.g === 'ball' ? TEAM[r[2]] : ''); t.lastChild.textContent = (r[5] ? '🏆' + r[5] + ' ' : '') + p.name; } }
-    hooks.free(d.phase === 'free');
+    else if (d.phase === 'play') { const T = `${Math.floor(d.left / 60)}:${String(d.left % 60).padStart(2, '0')}`; let s = ''; if (d.q) { const q = d.q, mine = q.d === me; s = q.s === 'pick' ? (mine ? 'اختر كلمة لترسمها' : `${nm(q.d)} يختار كلمة...`) : q.s === 'show' ? `الكلمة: ${q.w}` : mine ? `ارسم: ${word}` : q.m; } else if (d.g === 'ball') s = `أصفر ${d.goals[0]} : ${d.goals[1]} ورديّ`; else if (d.g === 'king') s = d.rows.slice().sort((a, b) => b[1] - a[1]).slice(0, 3).map(r => `${nm(r[0])} ${r[1]}`).join('  •  '); else if (d.g === 'rain') s = `الباقون: ${d.rows.filter(r => !r[3]).length}`; else if (d.g === 'race') s = d.rows.filter(r => r[4]).sort((a, b) => a[1] - b[1]).slice(0, 3).map(r => `${r[1]}. ${nm(r[0])}`).join('  ') || 'إلى المحبرة!'; else s = `عند المحبرة: ${d.rows.filter(r => r[4]).length}/${d.rows.length}`; b.innerHTML = '<strong></strong><span></span>'; b.firstChild.textContent = T; b.lastChild.textContent = s; }
+    for (const r of d.rows) { const p = player(r[0]); if (p) { p.team = r[2]; const t = tag(p); t.style.setProperty('--c', d.g === 'ball' ? TEAM[r[2]] : ''); t.lastChild.textContent = (d.q && d.q.d === r[0] ? '🎨 ' : r[5] ? '🏆' + r[5] + ' ' : '') + p.name + (d.g === 'guess' ? ' ' + r[1] : ''); if (d.q && d.q.h.includes(r[0])) t.style.setProperty('--c', '#9df0c6'); } }
+    b.classList.toggle('mask', !!(d.q && d.q.s === 'draw' && d.q.d !== me)); hooks.quiz(d.phase === 'play' ? d.q : null, me);
   }
   function overlay(dt) {
     const S = sim(); if (!S) return; for (const [id, t] of tags) if (!S.ps.some(p => p.id === id)) { t.remove(); tags.delete(id); }
@@ -81,7 +85,7 @@ const Party = (() => {
     grab(x, y) { if (U) { const S = sim(), g = S.grab(x, y, S.p); holding = !!(g && g.o); return g; } if (!M || !M.hitTest(x, y)) return null; cmd({ t: 'grab', x, y }); holding = true; inp.gx = x; inp.gy = y; return { o: true, msg: '' }; },
     move(x, y) { if (U) sim().moveGrab(x, y, sim().p); inp.gx = x; inp.gy = y; }, release() { if (!holding) return; holding = false; inp.gx = inp.gy = NaN; cmd({ t: 'rel' }); }, holding: () => holding,
     draw(p) { return cmd({ t: 'draw', p: p.map(q => [Math.round(q[0] * 100) / 100, Math.round(q[1] * 100) / 100]) }); }, word(w, x, y) { return cmd({ t: 'word', k: w.kind, x, y }); }, erase(x, y) { return cmd({ t: 'erase', x, y }); },
-    walk(x) { inp.tx = x + Math.random() * .001; if (U) sim().p.target = x; }, say: s => cmd({ t: 'say', s }), emo: e => cmd({ t: 'emo', e }), jump() { inp.j++; if (U) sim().jump(sim().p); }, shove() { inp.s++; if (U) sim().shove(sim().p); }, propose: g => cmd({ t: 'pro', g }), vote: v => cmd({ t: 'vote', v }), now: () => cmd({ t: 'now' }), back: () => cmd({ t: 'back' }), go: i => cmd({ t: 'go', i }), to: pid => cmd({ t: 'to', pid }),
+    walk(x) { inp.tx = x + Math.random() * .001; if (U) sim().p.target = x; }, pick: i => cmd({ t: 'pick', i }), ink(d) { inkAdd(d); cmd({ t: 'ink', ...d }); }, wipe(u) { boardSet(u); cmd({ t: 'board', u }); }, say: s => cmd({ t: 'say', s }), emo: e => cmd({ t: 'emo', e }), jump() { inp.j++; if (U) sim().jump(sim().p); }, shove() { inp.s++; if (U) sim().shove(sim().p); }, propose: g => cmd({ t: 'pro', g }), vote: v => cmd({ t: 'vote', v }), now: () => cmd({ t: 'now' }), back: () => cmd({ t: 'back' }), go: i => cmd({ t: 'go', i }), to: pid => cmd({ t: 'to', pid }),
   };
   function tick(dt, dir) {
     let ev = []; inp.dir = dir; frameAt = performance.now();

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rakkas&family=Readex+Pro:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <canvas id="stage"></canvas>
@@ -83,6 +83,9 @@
   <form class="word" id="wordForm"><div><input id="wordInput" type="text" maxlength="16" autocomplete="off" placeholder="اكتب كلمة..." aria-label="اكتب كلمة"><button class="btn main">أنشئ</button></div><div class="chips" id="chips"></div></form>
   <div class="tip" id="tip"></div>
   <div class="acts on-only"><button id="aJump" aria-label="اقفز">⤒</button><button id="aShove" aria-label="ادفع">👊</button><button id="aSay" aria-label="تكلّم">💬</button><button id="aEmo" aria-label="تعابير">😀</button><div class="emos" id="emos"></div></div>
+  <form class="guessbar" id="guessBar"><input id="guessIn" type="text" maxlength="30" autocomplete="off" placeholder="ما هذه الرسمة؟" aria-label="اكتب تخمينك"><button class="btn main">خمّن</button></form>
+  <div class="drawbar" id="drawBar"><div id="dCols"></div><div><button class="tool" data-w="6" aria-label="خط رفيع"><b style="width:6px;height:6px"></b></button><button class="tool on" data-w="13" aria-label="خط متوسط"><b style="width:12px;height:12px"></b></button><button class="tool" data-w="34" aria-label="خط عريض"><b style="width:22px;height:22px"></b></button><button class="tool" id="dErase" aria-label="ممحاة" title="ممحاة">🧽</button><button class="tool" id="dUndo" aria-label="تراجع" title="تراجع">↩️</button><button class="tool" id="dClear" aria-label="مسح اللوحة" title="مسح اللوحة">🗑️</button></div></div>
+  <div class="over" id="pickBox"><div class="sheet"><h2>ماذا سترسم؟</h2><div class="picks" id="picks"></div></div></div>
   <nav class="powers">
     <button data-mode="hand" class="on"><span>✋</span>اليد</button>
     <button data-mode="draw"><span>✏️</span>القلم</button>
@@ -96,16 +99,17 @@
 
 <script src="lib/three.min.js"></script>
 <script src="lib/planck.min.js"></script>
-<script src="js/sim.js?v=11"></script>
-<script src="js/words.js?v=11"></script>
-<script src="js/levels.js?v=11"></script>
-<script src="js/render.js?v=11"></script>
-<script src="js/avatar.js?v=11"></script>
-<script src="js/config.js?v=11"></script>
-<script src="js/net.js?v=11"></script>
-<script src="js/arenas.js?v=11"></script>
-<script src="js/world.js?v=11"></script>
-<script src="js/party.js?v=11"></script>
-<script src="js/main.js?v=11"></script>
+<script src="js/sim.js?v=12"></script>
+<script src="js/words.js?v=12"></script>
+<script src="js/levels.js?v=12"></script>
+<script src="js/render.js?v=12"></script>
+<script src="js/avatar.js?v=12"></script>
+<script src="js/config.js?v=12"></script>
+<script src="js/net.js?v=12"></script>
+<script src="js/arenas.js?v=12"></script>
+<script src="js/quiz.js?v=12"></script>
+<script src="js/world.js?v=12"></script>
+<script src="js/party.js?v=12"></script>
+<script src="js/main.js?v=12"></script>
 </body>
 </html>

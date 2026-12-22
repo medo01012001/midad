@@ -1,6 +1,6 @@
 /* عقل العالم المشترك (عند صاحب العالم) + مرآته عند الباقين. بلا رسم ولا شبكة، ليُختبر وحده */
 (function (root) {
-const node = typeof module !== 'undefined', Sim = node ? require('./sim.js') : root.Sim, { ARENAS, GAMES } = node ? require('./arenas.js') : root, { WORDS } = node ? require('./words.js') : root;
+const node = typeof module !== 'undefined', Sim = node ? require('./sim.js') : root.Sim, { Quiz } = node ? require('./quiz.js') : root, { ARENAS, GAMES } = node ? require('./arenas.js') : root, { WORDS } = node ? require('./words.js') : root;
 const r2 = v => Math.round(v * 100) / 100, num = v => typeof v === 'number' && isFinite(v);
 const cleanName = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14) || 'ضيف';
 const okAv = a => typeof a === 'string' && a.length < 70000 && /^data:image\/(png|webp);base64,[A-Za-z0-9+/=]+$/.test(a) ? a : null;
@@ -29,18 +29,19 @@ class World {
   welcome(q) { const S = this.sim, l = S.objs.map(describe), send = d => this.u.send(q, d); send({ t: 'mem', l: [...this.pl.keys()] }); send({ t: 'arena', key: this.key, n: this.serial }); for (let i = 0; i < l.length; i += 30) send({ t: 'objs', l: l.slice(i, i + 30) }); send({ t: 'ropes', l: S.ropes.map(r => [r.a, r.obj.id]) }); send({ t: 'go' }); if (this.hub) send({ t: 'stars', l: [...this.stars] }); if (this.gs) send(this.gs); }
   add(q) { q.world = this; this.pl.set(q.pid, q); this.enter(q); for (const z of this.pl.values()) if (z !== q) this.u.send(z, { t: 'in', pid: q.pid }); this.welcome(q); this.state(); }
   remove(q) { for (const z of this.pl.values()) if (z !== q) this.u.send(z, { t: 'out', pid: q.pid }); this.sim.dropPlayer(q.p); this.pl.delete(q.pid); q.world = null; if (this.pl.size) this.state(); }
-  state(extra) { const d = { t: 'gs', phase: this.phase, g: this.game, left: Math.ceil(this.left), rows: [...this.pl.values()].map(q => [q.pid, Math.floor(q.score), q.team, q.out ? 1 : 0, q.done ? 1 : 0, q.cups || 0]), goals: this.goals, ...extra }; this.gs = d; this.out.all(d); }
+  state(extra) { const d = { t: 'gs', phase: this.phase, g: this.game, left: Math.ceil(this.left), rows: [...this.pl.values()].map(q => [q.pid, Math.floor(q.score), q.team, q.out ? 1 : 0, q.done ? 1 : 0, q.cups || 0]), goals: this.goals, q: this.quiz ? this.quiz.view() : undefined, ...extra }; this.gs = d; this.out.all(d); }
 
   /* ---------- أوامر اللاعبين ---------- */
   input(pid, a) { const q = this.pl.get(pid); if (!q || !q.p) return; const [dir, jn, sn, gx, gy, tx] = a; q.p.key = dir > .3 ? 1 : dir < -.3 ? -1 : 0; if (jn !== q.inp.jn) { q.inp.jn = jn; this.sim.jump(q.p); } if (sn !== q.inp.sn) { q.inp.sn = sn; this.sim.shove(q.p); } if (q.p.grabbed && num(gx) && num(gy)) this.sim.moveGrab(gx, gy, q.p); if (num(tx) && tx !== q.inp.tx) q.p.target = Math.max(.6, Math.min(this.sim.L.w - .6, tx)); if (num(tx)) q.inp.tx = tx; }
   command(pid, d) {
     const q = this.pl.get(pid); if (!q || !d) return {}; const p = q.p, S = this.sim; let r = {};
+    if (S.L.board) { if (d.t === 'pick' && this.quiz) this.quiz.pick(q, d.i); if ((d.t === 'ink' || d.t === 'board') && this.quiz) this.quiz.ink(q, d); if (d.t !== 'say' && d.t !== 'emo') return r; }
     if (d.t === 'word') { const w = WORDS.find(w => w.kind === d.k); if (w && num(d.x) && num(d.y)) { r = S.word(w, d.x, d.y, p); if (r.ok) this.limit(q, r.o); } }
     else if (d.t === 'draw') { if (Array.isArray(d.p) && d.p.length > 1 && d.p.length < 400 && d.p.every(z => Array.isArray(z) && num(z[0]) && num(z[1]))) { r = S.draw(d.p, p); if (r.ok) this.limit(q, r.o); } }
     else if (d.t === 'grab' && num(d.x) && num(d.y)) r = S.grab(d.x, d.y, p) || {};
     else if (d.t === 'rel') S.release(p);
     else if (d.t === 'erase' && num(d.x) && num(d.y)) r = S.erase(d.x, d.y, p);
-    else if (d.t === 'say') { const s = String(d.s || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60); if (s && S.t - (q.said || -9) > .5) { q.said = S.t; this.fan({ t: 'say', pid, s }); } }
+    else if (d.t === 'say') { const s = String(d.s || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60); if (s && !(S.t - (q.said ?? -9) < (this.quiz ? .25 : .5) && S.t >= (q.said ?? 0))) { q.said = S.t; if (this.quiz && this.quiz.say(q, s)) return r; this.fan({ t: 'say', pid, s }); } }
     else if (d.t === 'emo' && num(d.e)) { if (S.t - (q.emo || -9) > .4) { q.emo = S.t; this.fan({ t: 'emo', pid, e: d.e | 0 }); this.highFive(q, d.e | 0); } }
     if (r.msg) this.u.send(q, { t: 'tip', s: r.msg }); return r;
   }
@@ -49,7 +50,7 @@ class World {
   limit(q, o) { if (o) o.life = Math.min(o.life, this.hub ? 300 : 100); const own = this.sim.objs.filter(z => z.user && z.owner === q.pid); if (own.length > (this.hub ? 12 : 7)) this.sim.remove(own[0], 'erase'); }
 
   /* ---------- الألعاب ---------- */
-  begin() { const G = GAMES[this.game]; if (this.game === 'ball') { let n = 0; for (const q of this.pl.values()) q.team = n++ % 2; } this.goals = [0, 0]; this.finish = []; this.phase = 'play'; if (!this.stage) this.left = G.time; this.load(G.arenas[this.stage]); this.state(); }
+  begin() { const G = GAMES[this.game]; if (this.game === 'ball') { let n = 0; for (const q of this.pl.values()) q.team = n++ % 2; } this.goals = [0, 0]; this.finish = []; this.phase = 'play'; if (!this.stage) this.left = G.time; this.load(G.arenas[this.stage]); if (this.game === 'guess') this.quiz = new Quiz(this); else this.state(); }
   end(text, winners) { if (this.phase !== 'play') return; for (const q of winners) q.cups = (q.cups || 0) + 1; this.phase = 'end'; this.left = 6; this.state({ text, win: winners.map(q => q.pid) }); this.sim.emit('party', {}); }
   home() { this.over = true; this.u.finish(this); }
   reach(p) { const q = this.pl.get(p.id); if (!q || q.done || this.phase !== 'play') return; if (this.game === 'race') { q.done = true; this.finish.push(q); q.score = this.finish.length; this.sim.emit('spark', { x: p.body.getPosition().x, y: 2 }); this.state(); } }
@@ -59,6 +60,7 @@ class World {
     if (this.phase === 'end') { if (this.left <= 0) this.home(); return; }
     for (const q of all) { const p = q.p; p.inkUsed = Math.max(0, p.inkUsed - (this.key === 'rain' ? 0 : 4) * dt); if (p.dead && !q.out && (p.deadT -= dt) <= 0) { S.place(p, ...(this.hub ? this.near(p.body.getPosition()) : q.cp || this.spot(q))); p.safe = S.t + 1.5; } if (q0.cp && !p.dead) { const x = p.body.getPosition().x; for (const c of q0.cp) if (x > c && (!q.cp || q.cp[0] < c)) q.cp = [c, this.floor(c)]; } else if (!q0.cp) q.cp = null; }
     if (this.phase !== 'play') return;
+    if (this.quiz) return this.quiz.tick();
     if (this.game === 'coop') {
       const g = q0.goal; if (all.length && all.every(q => { const c = q.p.body.getPosition(); q.done = !q.p.dead && Math.hypot(c.x - g[0], c.y - .8 - g[1]) < 2.4; return q.done; })) { this.stage++; if (this.stage >= GAMES.coop.arenas.length) { this.stage--; this.end('أكملتم المغامرة معًا!', all); } else { S.emit('party', {}); this.begin(); } return; }
       if (this.left <= 0) this.end('انتهى الوقت. حاولوا مرّة أخرى!', []);

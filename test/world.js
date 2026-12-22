@@ -1,8 +1,8 @@
 // node test/world.js [world|games] — لاعبون آليّون في الكون المشترك، مع مرآة عند كلّ ضيف كما في الشبكة
 const { Universe, Mirror } = require('../js/world.js'), { ARENAS } = require('../js/arenas.js'), assert = require('assert'); const part = process.argv[2];
 let now = 0, bytes = 0; const cl = {}; const mk = id => cl[id] = { meta: new Map(), mir: null, mem: [], tips: [], pro: null };
-const recv = (id, d0) => { const c = cl[id], s = JSON.stringify(d0), d = JSON.parse(s); if (id !== 'h') bytes += s.length; if (d.t === 'join') c.meta.set(d.p.pid, d.p); if (d.t === 'left') c.meta.delete(d.pid); if (d.t === 'you') c.pid = d.pid; if (d.t === 'mem') c.mem = d.l; if (d.t === 'tip') c.tips.push(d.s); if (d.t === 'pro') c.pro = d.p; if (d.t === 'gs') c.gs = d; if (d.t === 'uni') c.uni = d; if (d.t === 'star') c.star = d; const M = c.mir; if (d.t === 'arena') { c.mir = new Mirror(d.key, d.n); c.mem.forEach(i => c.mir.addPlayer(c.meta.get(i))); } if (d.t === 'objs') d.l.forEach(o => M.addObj(o)); if (d.t === 'ev') d.l.forEach(e => M.event(e)); if (d.t === 'in') M.addPlayer(c.meta.get(d.pid)); if (d.t === 'out') M.ps = M.ps.filter(p => p.id !== d.pid); };
-['h', 'b', 'c'].forEach(mk);
+const recv = (id, d0) => { const c = cl[id], s = JSON.stringify(d0), d = JSON.parse(s); if (id !== 'h') bytes += s.length; if (d.t === 'join') c.meta.set(d.p.pid, d.p); if (d.t === 'left') c.meta.delete(d.pid); if (d.t === 'you') c.pid = d.pid; if (d.t === 'mem') c.mem = d.l; if (d.t === 'tip') c.tips.push(d.s); if (d.t === 'pro') c.pro = d.p; if (d.t === 'gs') c.gs = d; if (d.t === 'uni') c.uni = d; if (d.t === 'star') c.star = d; if (d.t === 'pick') c.pick = d.l; if (d.t === 'word') c.word = d.w; if (d.t === 'ink') c.ink = (c.ink || 0) + 1; if (d.t === 'say') c.say = d.s; const M = c.mir; if (d.t === 'arena') { c.mir = new Mirror(d.key, d.n); c.mem.forEach(i => c.mir.addPlayer(c.meta.get(i))); } if (d.t === 'objs') d.l.forEach(o => M.addObj(o)); if (d.t === 'ev') d.l.forEach(e => M.event(e)); if (d.t === 'in') M.addPlayer(c.meta.get(d.pid)); if (d.t === 'out') M.ps = M.ps.filter(p => p.id !== d.pid); };
+['h', 'b', 'c', 'd'].forEach(mk);
 const U = new Universe({ local: d => recv('h', d), send: recv, snap: (ids, b) => ids.forEach(i => { if (i === 'h') return; bytes += b.byteLength; cl[i].mir.snap(b, now); }) }, 'h');
 const A = U.join('h', 'أحمد', null), B = U.join('b', 'سلمى<b>', 'javascript:alert(1)'), C = U.join('c', 'نور', null); assert.equal(B.av, null); assert.equal(B.name, 'سلمىb');
 const run = (s, f) => { for (let i = 0; i < s * 60; i++) { now += 1000 / 60; if (f && f()) return; U.tick(1 / 60); for (const k of ['b', 'c']) { cl[k].mir.tick(1 / 60, now); cl[k].mir.events.length = 0; } } };
@@ -31,5 +31,17 @@ if (part !== 'world') {
   play('rain'); let t = 0; while (U.match && U.match.phase === 'play' && t < 125) { run(1); t++; } console.log('الناجي بعد', t, U.match.gs.text); run(7); assert.equal(U.match, null); assert.equal(U.hub.pl.size, 3); same('b', U.hub);
   play('race', [B, C].slice(0, 1)); put(A, 91.5); go(A, 93); run(2); assert(A.done); put(C, 91.5); go(C, 93); run(2); assert.equal(U.match.phase, 'end'); run(7);
   play('king', [C]); put(A, 13, 3.3); run(21); assert.equal(U.match.phase, 'end'); U.leave(2); run(7); assert.equal(U.hub.pl.size, 2); assert.equal(U.hub.sim.ps.length, 2);
+}
+if (part !== 'world') {
+  // خمّن الرسمة: الكلمة لا تصل إلا إلى الرسّام، والرسم يصل إلى البقيّة فقط
+  const D = U.join('d', 'ليلى', null) || 0, P = [A, C, D].filter(q => q.world === U.hub); U.command(A.pid, { t: 'pro', g: 'guess' }); P.slice(1).forEach(q => U.command(q.pid, { t: 'vote', v: true })); run(4.3); const W = U.match, Q = () => W.quiz; assert(W && Q()); let turns = 0;
+  while (Q() && turns < 20) {
+    turns++; const d = Q().drawer, c = cl[d.cid], o = P.filter(q => q !== d); assert.equal(Q().s, 'pick'); assert.equal(c.pick.length, 3); U.command(o[0].pid, { t: 'pick', i: 0 }); assert.equal(Q().s, 'pick'); U.command(d.pid, { t: 'pick', i: 1 }); const w = Q().word; assert.equal(c.word, w);
+    for (const q of o) { assert.notEqual(cl[q.cid].word, w); assert(!JSON.stringify(cl[q.cid].gs).includes(w)); cl[q.cid].ink = 0; } c.ink = 0; U.command(d.pid, { t: 'ink', n: 1, c: '#1b1236', w: 13, p: [10, 10, 50, 60] }); U.command(d.pid, { t: 'ink', n: 1, c: 'red;', w: 13, p: [1, 2] }); U.command(o[0].pid, { t: 'ink', n: 1, c: '#1b1236', w: 13, p: [1, 2] }); assert.deepEqual(o.map(q => cl[q.cid].ink), o.map(() => 1)); assert.equal(c.ink, 0);
+    U.command(d.pid, { t: 'say', s: w }); U.command(o[0].pid, { t: 'say', s: 'لا أدري' }); assert.equal(cl[o[1].cid].say, 'لا أدري'); run(36); assert(cl[o[1].cid].gs.q.m.replace(/[_ ]/g, '').length === ([...w].length > 2 ? 1 : 0), 'تلميح');
+    U.command(o[0].pid, { t: 'say', s: 'ال' + w }); assert(o[0].score > 0 && Q().s === 'draw', w); U.command(o[0].pid, { t: 'say', s: 'هي ' + w }); assert.equal(cl[o[1].cid].say, 'لا أدري'); if (turns % 2) { run(.6); U.command(o[1].pid, { t: 'say', s: w }); assert.equal(Q().s, 'show'); } else run(40); assert.equal(Q().s, 'show'); assert.equal(cl[o[1].cid].gs.q.w, w); run(5.1);
+  }
+  assert.equal(turns, 6); assert.equal(W.phase, 'end'); console.log(W.gs.text); run(7); assert.equal(U.match, null);
+  U.command(A.pid, { t: 'pro', g: 'guess' }); P.slice(1).forEach(q => U.command(q.pid, { t: 'vote', v: true })); run(4.3); U.leave(U.match.quiz.drawer.pid); run(1); assert.equal(U.match.quiz.s, 'pick', 'خرج الرسّام'); U.leave([...U.match.pl.keys()].find(p => p !== A.pid) || A.pid); run(1); assert(U.match.phase === 'end'); console.log('خمّن الرسمة OK');
 }
 console.log('ALL OK', part || '');

@@ -60,7 +60,7 @@ function init(canvas) {
 }
 function resize() {
   R.setPixelRatio(Math.min(devicePixelRatio || 1, 1.8)); R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
-  view.h = Math.max(sim && sim.L.minH || 12, Math.min(26, (sim && sim.L.see || 10.5) / cam.aspect)); view.w = view.h * cam.aspect; view.dist = view.h / 2 / Math.tan(Math.PI / 12);
+  view.h = Math.max(sim && sim.L.minH || 12, Math.min(sim && sim.L.maxH || 26, (sim && sim.L.see || 10.5) / cam.aspect)); view.w = view.h * cam.aspect; view.dist = view.h / 2 / Math.tan(Math.PI / 12);
 }
 
 /* ---------- بناء المرحلة ---------- */
@@ -71,7 +71,7 @@ function load(s, avatar) {
   scene.background = canvasTex(4, 256, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, theme.sky[0]); g.addColorStop(.75, theme.sky[1]); c.fillStyle = g; c.fillRect(0, 0, w, h); });
   hemi.intensity = L.ch === 1 ? 1.7 : 2.1;
   const zone = x => { if (L.zones) theme = THEMES[zoneAt(L, x)]; };
-  backdrop(L, zone); L.g.forEach((g, i) => { zone(g[0] + g[2] / 2); ground(g, i, L); }); (L.water || []).forEach(w => { zone(w[0] + w[1] / 2); water(w); }); (L.decor || []).forEach(d => { zone(d[1]); decor(d); }); const n0 = root.children.length; (L.gates || []).forEach(gameGate); if (L.zones) bake(new Set([...root.children.slice(n0), ...swing.map(s => s.g), ...alive])); alive = []; stars = (L.stars || []).map(star); skyK = -1; zone(L.start[0]); (L.spikes || []).forEach(spikes); if (L.goal) goal(L.goal); if (L.nets) L.nets.forEach(([x, c]) => { const g = new T.Group(); root.add(g); g.position.set(x, 0, 0); for (const z of [-1.3, 1.3]) g.add(put(new T.Mesh(new T.CylinderGeometry(.11, .11, 3.5, 8), mat(c)), 0, 1.75, z)); for (let i = 0; i < 7; i++) { g.add(put(new T.Mesh(new T.BoxGeometry(.05, 3.5, .05), mat('#fff')), i * .3 * (x < 9 ? -1 : 1), 1.75, -1.2)); g.add(put(new T.Mesh(new T.BoxGeometry(2, .05, .05), mat('#fff')), .95 * (x < 9 ? -1 : 1), i * .5 + .2, -1.2)); } });
+  backdrop(L, zone); L.g.forEach((g, i) => { zone(g[0] + g[2] / 2); ground(g, i, L); }); (L.water || []).forEach(w => { zone(w[0] + w[1] / 2); water(w); }); (L.decor || []).forEach(d => { zone(d[1]); decor(d); }); const n0 = root.children.length; (L.gates || []).forEach(gameGate); if (L.zones) bake(new Set([...root.children.slice(n0), ...swing.map(s => s.g), ...alive])); alive = []; stars = (L.stars || []).map(star); skyK = -1; zone(L.start[0]); (L.spikes || []).forEach(spikes); if (L.goal) goal(L.goal); board = null; if (L.board) makeBoard(L.board); if (L.nets) L.nets.forEach(([x, c]) => { const g = new T.Group(); root.add(g); g.position.set(x, 0, 0); for (const z of [-1.3, 1.3]) g.add(put(new T.Mesh(new T.CylinderGeometry(.11, .11, 3.5, 8), mat(c)), 0, 1.75, z)); for (let i = 0; i < 7; i++) { g.add(put(new T.Mesh(new T.BoxGeometry(.05, 3.5, .05), mat('#fff')), i * .3 * (x < 9 ? -1 : 1), 1.75, -1.2)); g.add(put(new T.Mesh(new T.BoxGeometry(2, .05, .05), mat('#fff')), .95 * (x < 9 ? -1 : 1), i * .5 + .2, -1.2)); } });
   s.objs.forEach(add); s.ropes.forEach(r => { const m = put(new T.Mesh(new T.CylinderGeometry(.05, .05, 1, 6), mat('#c98f4e')), 0, 0, 0); root.add(m); ropes.push({ r, m }); });
   heroes.clear(); for (const p of s.ps) addHero(p, s.multi ? p.av : avatar); fx = new T.Group(); root.add(fx);
   const p = (s.p || s.ps[0]).body.getPosition(); view.cx = camX(p.x); view.cy = camY(p.y); s.events.length = 0;
@@ -96,6 +96,18 @@ function skyFrame() {
   const L = sim.L; if (!L.zones) return; const [a, b, k] = zoneMix(L, view.cx), key = a * 100 + b * 10 + Math.round(k * 24) / 24; if (key === skyK) return; skyK = key; theme = THEMES[k > .5 ? b : a];
   const t = scene.background, c = t.image.getContext('2d'), g = c.createLinearGradient(0, 0, 0, 256), m = i => '#' + col(THEMES[a].sky[i]).lerp(col(THEMES[b].sky[i]), k).getHexString(); g.addColorStop(0, m(0)); g.addColorStop(.75, m(1)); c.fillStyle = g; c.fillRect(0, 0, 4, 256); t.needsUpdate = true;
 }
+// لوحة «خمّن الرسمة»: ورقة عملاقة، إحداثيّاتها 1000×625
+let board = null; const BZ = -1.2;
+function makeBoard(b) {
+  const tex = canvasTex(1000, 625, c => { c.fillStyle = '#fffdf6'; c.fillRect(0, 0, 1000, 625); }), g = new T.Group(); g.position.set(b.x, b.y + b.h / 2, 0); root.add(g);
+  for (const s of [-1, 1]) g.add(put(outlined(new T.Mesh(boxGeo(.4, b.y + b.h / 2 + 1, .4), paper('#8a5230')), .05), s * (b.w / 2 - 1), -(b.y + b.h / 2) / 2 + .3, BZ - .5));
+  g.add(put(outlined(new T.Mesh(boxGeo(b.w + .5, b.h + .5, .3), paper('#ffce3a')), .07), 0, 0, BZ - .2)); const m = new T.Mesh(new T.PlaneGeometry(b.w, b.h), new T.MeshBasicMaterial({ map: tex, toneMapped: false })); m.position.z = BZ; g.add(m); board = { b, tex, c: tex.image.getContext('2d') };
+}
+function boardInk(s, from = 0) {                 // يرسم ما استجدّ من الخطّ فقط
+  if (!board) return; const c = board.c, p = s.p; c.strokeStyle = s.c; c.lineWidth = s.w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); const i = Math.max(0, from - 2); c.moveTo(p[i], p[i + 1]); if (p.length === 2) c.lineTo(p[0] + .1, p[1]); for (let k = i + 2; k < p.length; k += 2) c.lineTo(p[k], p[k + 1]); c.stroke(); board.tex.needsUpdate = true;
+}
+function boardAll(list) { if (!board) return; board.c.fillStyle = '#fffdf6'; board.c.fillRect(0, 0, 1000, 625); list.forEach(s => boardInk(s)); board.tex.needsUpdate = true; }
+function atBoard(cx, cy) { if (!board) return null; rc.setFromCamera(new T.Vector2(cx / innerWidth * 2 - 1, 1 - cy / innerHeight * 2), cam); const o = rc.ray.origin, d = rc.ray.direction, t = (BZ - o.z) / d.z, b = board.b; return [Math.round((o.x + d.x * t - b.x + b.w / 2) / b.w * 1000), Math.round((b.y + b.h - o.y - d.y * t) / b.h * 625)]; }
 function star([x, y]) {
   const s = new T.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + Math.PI / 2, q = i % 2 ? .2 : .46; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } s.closePath();
   const g = new T.ExtrudeGeometry(s, { depth: .14, bevelEnabled: false }); g.translate(0, 0, -.07); const m = outlined(new T.Mesh(g, mat('#ffd233', { emissive: col('#ffae00'), emissiveIntensity: .5 })), .05); m.position.set(x, y, .1); root.add(m); anim.push(t => { m.rotation.y = t * 1.8 + x; m.position.y = y + Math.sin(t * 2 + x) * .1; }); return m;
@@ -113,7 +125,7 @@ function decor([k, x, y, a]) {
   if (k === 'light') { for (let i = 0; i < 5; i++) box(1.7 - i * .2, 1.1, 1, i % 2 ? '#fff' : '#ff4f79', 0, .55 + i * 1.1, -2); const m = put(outlined(new T.Mesh(new T.BoxGeometry(.9, .8, .8), glow('#ffe58a')), .06), 0, 5.9, -2); g.add(m); g.add(put(poly([[-.8, 0], [0, .9], [.8, 0]], .9, paper('#ff4f79')), 0, 6.3, -2)); const b = new T.Mesh(new T.PlaneGeometry(9, .9), new T.MeshBasicMaterial({ color: col('#fff3b0'), transparent: true, opacity: .3, side: T.DoubleSide, depthWrite: false })); b.geometry.translate(4.5, 0, 0); b.position.set(0, 5.9, -1.9); g.add(b); anim.push(t => { b.rotation.y = t * .9; }); }
 }
 function gameGate([k, x]) {
-  const G = window.GAMES[k], c = { coop: '#35d99a', ball: '#ffce3a', rain: '#ff7a4d', race: '#3fb6ff', king: '#c58bff' }[k], g = new T.Group(); g.position.set(x, 0, 0); root.add(g);
+  const G = window.GAMES[k], c = { coop: '#35d99a', ball: '#ffce3a', rain: '#ff7a4d', race: '#3fb6ff', king: '#c58bff', guess: '#ff7fb0' }[k], g = new T.Group(); g.position.set(x, 0, 0); root.add(g);
   for (const s of [-1.9, 1.9]) { g.add(put(outlined(new T.Mesh(boxGeo(.7, 4, .9), paper(c)), .06), s, 2, -1.7)); g.add(put(outlined(new T.Mesh(boxGeo(1, .35, 1.2), paper('#fff6ea')), .05), s, .18, -1.7)); }
   g.add(put(outlined(new T.Mesh(boxGeo(5.4, 1.15, 1), paper('#fff6ea')), .06), 0, 4.5, -1.7)); const l = label(G.name, 4.9, .85, -1.15); l.position.y = 4.5; g.add(l);
   const v = new T.Mesh(new T.PlaneGeometry(3.1, 3.9), new T.MeshBasicMaterial({ color: col(c), transparent: true, opacity: .4, side: T.DoubleSide, depthWrite: false })); v.position.set(0, 1.95, -1.8); g.add(v);
@@ -308,8 +320,8 @@ function setPreview(pts) {
 function setMarker(p, c) { if (marker) { root.remove(marker); marker = null; } if (p) { marker = new T.Mesh(new T.RingGeometry(.3, .42, 4), new T.MeshBasicMaterial({ color: col(c || INK), depthTest: false, transparent: true })); marker.renderOrder = 8; marker.position.set(p.x, p.y, .6); root.add(marker); } }
 
 /* ---------- الكاميرا والإطار ---------- */
-const camX = x => { const L = sim.L, half = view.w / 2, c = x + view.w * .1 + view.pan; return L.w < view.w - 2 ? L.w / 2 : Math.max(half - 1, Math.min(L.w - half + 1, c)); };
-const camY = y => y - .8 + view.h * (innerWidth < innerHeight ? .15 : .095);
+const camX = x => { if (sim.L.cam) return sim.L.cam[0]; const L = sim.L, half = view.w / 2, c = x + view.w * .1 + view.pan; return L.w < view.w - 2 ? L.w / 2 : Math.max(half - 1, Math.min(L.w - half + 1, c)); };
+const camY = y => sim.L.cam ? sim.L.cam[1] : y - .8 + view.h * (innerWidth < innerHeight ? .15 : .095);
 function frame(dt) {
   clock += dt; const p = (sim.p || sim.ps[0]).body.getPosition(), k = Math.min(1, dt * 4);
   view.cx += (camX(p.x) - view.cx) * k; view.cy += (camY(Math.max(-1.5, p.y)) - view.cy) * k * .8; shake = Math.max(0, shake - dt * 1.4);
@@ -328,5 +340,5 @@ function frame(dt) {
 const rc = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 0, 1), 0), hitV = new T.Vector3();
 function at(cx, cy) { rc.setFromCamera(new T.Vector2(cx / innerWidth * 2 - 1, 1 - cy / innerHeight * 2), cam); rc.ray.intersectPlane(plane, hitV); return { x: hitV.x, y: hitV.y }; }
 function toScreen(x, y) { const v = new T.Vector3(x, y, 0).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }
-window.View = { get info() { return R.info.render; }, setStars, addHero, dropHero, init, load, frame, event, at, toScreen, setPreview, setMarker, view, tilt, THEMES, resize };
+window.View = { get info() { return R.info.render; }, setStars, boardInk, boardAll, atBoard, addHero, dropHero, init, load, frame, event, at, toScreen, setPreview, setMarker, view, tilt, THEMES, resize };
 })();

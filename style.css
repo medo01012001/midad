@@ -105,3 +105,19 @@ input[type=text]{width:100%;font-size:22px;padding:10px 16px;border:3px solid va
 @media(max-width:560px){.chip{top:62px}.pro{top:108px}.online .tool{width:38px;height:38px}}
 .banner.on{width:max-content}
 .ingame .tip{top:176px!important}
+
+/* خمّن الرسمة */
+.guess .powers,.guess #inkBox,.guess .title,.guess .tip,.guess #aSay{display:none!important}
+.guessbar,.drawbar{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:none}
+.guessbar{margin-bottom:var(--kb,0)} .guessbar.on{display:flex;gap:8px;width:min(66%,460px)} .guessbar input{flex:1;min-width:0}
+.drawbar.on{display:grid;gap:7px;justify-items:center} .drawbar>div{display:flex;flex-wrap:wrap;gap:6px;justify-content:center} .drawbar .sw{width:36px;height:36px}
+.drawbar .tool{display:grid;place-items:center} .drawbar .tool b{background:var(--ink);border-radius:50%} .drawbar .on{background:var(--sun)} .drawbar .sw.on{outline:3px solid var(--sun);outline-offset:1px}
+.picks{display:grid;gap:10px;margin-top:10px} .picks button{font:400 30px 'Rakkas',serif;border:3px solid var(--ink);border-radius:var(--torn);background:#fff;padding:6px;cursor:pointer} .picks button:hover{background:var(--sun)}
+.banner.mask span{font-size:25px;letter-spacing:.06em} .drawing .acts{display:none!important}
+.guess .banner.play{top:12px;z-index:1} .guess #invite{display:none!important}
+@media(max-width:860px){.guess .banner.play{top:70px}}
+@media(max-width:560px){.guess .guessbar.on{width:calc(100% - 24px)} .guess .acts{grid-template-columns:repeat(3,54px);bottom:calc(84px + env(safe-area-inset-bottom))} .guess .emos{bottom:64px;right:0}}
+@media(max-height:480px){.guess .guessbar.on{width:44%}.guess .acts{bottom:10px;grid-template-columns:repeat(3,50px)}.guess .banner.play{top:8px}.drawbar.on{left:8px;transform:none;bottom:8px;width:150px}.drawbar .sw{width:28px;height:28px}.drawbar .tool{width:36px;height:36px}}
+.drawbar.on{width:min(calc(100% - 16px),560px)} .drawbar .sw.on{transform:none;width:36px;height:36px}
+@media(max-height:480px) and (min-width:561px){.drawbar.on{width:150px}.drawbar .sw.on{width:28px;height:28px}}
+@media(max-height:480px) and (max-width:560px){.guess .guessbar.on{width:calc(100% - 24px)}.guess .acts{display:none!important}.guess .banner.play{top:8px;left:12px;transform:none}}
