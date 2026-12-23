@@ -129,3 +129,4 @@ input[type=text],#account input,#reset input{width:100%;font-size:22px;padding:1
 @media(max-height:480px){#account .sheet{padding:12px 24px;width:min(560px,100%)}#account h2{font-size:28px}#account .sheet p{margin:2px 0 6px}}
 .bag{font-weight:700;font-size:17px;white-space:pre-wrap;margin-top:6px} .bag:empty{display:none}
 .lnk{background:none;border:0;text-decoration:underline;cursor:pointer;padding:8px;margin-top:4px;font-size:15px} .lnk:disabled{opacity:.5;cursor:default} #acMsg{color:var(--ink)}
+.chap h2 small{font-size:15px;font-family:'Readex Pro',sans-serif;opacity:.7;direction:ltr;unicode-bidi:isolate} .page.now{outline:4px solid #ff5d7a;outline-offset:3px}

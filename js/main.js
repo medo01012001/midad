@@ -17,6 +17,7 @@ const SFX = {
   add: e => { if (e.o.user) { noise(.12, 2600, .12); tone(330, .16, 'triangle', .13, 700); } }, thud: e => { const n = performance.now(); if (n - thudAt < 70) return; thudAt = n; const m = Math.min(1, e.m / 8); tone(150 - m * 80, .16 + m * .2, 'sine', .12 + m * .22, 40); noise(.1, 500 + (1 - m) * 700, .12); },
   boom: () => { noise(.7, 500, .6); tone(110, .6, 'sine', .4, 28); }, splash: () => noise(.35, 1500, .22), spring: () => tone(180, .32, 'triangle', .2, 760), hop: () => tone(300, .1, 'sine', .07, 430), die: () => { tone(420, .45, 'triangle', .18, 90); noise(.25, 1800, .16); },
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .32, 'triangle', .15, f, i * .11)), remove: e => { if (e.why === 'pop') { noise(.08, 4000, .3); } else if (e.why === 'erase') noise(.18, 3000, .12); else if (e.why === 'unlock') { tone(700, .1, 'square', .06); tone(1050, .2, 'square', .06, 1050, .1); } else if (e.why === 'douse') noise(.4, 5000, .1); },
+  zap: e => tone(e.on ? 1200 : 500, .07, 'sawtooth', .025, e.on ? 700 : 300), port: () => tone(300, .28, 'sine', .14, 1100),
   button: e => tone(e.on ? 440 : 330, .12, 'square', .06, e.on ? 660 : 220), ignite: () => noise(.5, 1200, .16), wind: () => noise(1.6, 700, .3), snap: () => tone(900, .08, 'square', .08, 200), take: () => tone(880, .18, 'triangle', .12, 1320), crack: () => noise(.12, 2400, .25),
 };
 
@@ -30,9 +31,12 @@ $('drawGo').onclick = () => { audio(); const a = Avatar.save(); if (!a) { $('dra
 $('editHero').onclick = () => { show('draw'); Avatar.load(player.avatar && player.avatar.full); };
 const open = i => i === 0 || prog.dots[i - 1] || prog.dots[i];
 const dotsHtml = n => [1, 2, 3].map(k => `<i class="${k <= n ? 'f' : ''}"></i>`).join('');
+// لون فاتح يُقرأ فوقه الحبر
+const pale = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), l = (c[0] * .3 + c[1] * .59 + c[2] * .11) / 255, k = l < .62 ? (.72 - l) / (1 - l) : 0; return `rgb(${c.map(v => Math.round(v + (255 - v) * k))})`; };
 function buildMap() {
   $('mapHero').src = player.avatar.sprite; $('mapName').textContent = player.name; $('mapBag').textContent = [cups() && `🏆 ${cups()}`, (prog.stars.r || prog.stars.l.length) && `⭐ ${prog.stars.l.length}/${STARS}`, prog.stars.r && `🌟 ${prog.stars.r}`].filter(Boolean).join('   '); $('mapBag').title = 'كؤوسك ونجومك في العالم المشترك'; const box = $('chapters'); box.innerHTML = '';
-  CHAPTERS.forEach((c, k) => { const s = document.createElement('section'); s.className = 'chap'; s.innerHTML = `<h2>${c}</h2><div class="pages"></div>`; LEVELS.forEach((L, i) => { if (L.ch !== k) return; const b = document.createElement('button'), t = View.THEMES[k]; b.className = 'page'; b.disabled = !open(i); b.style.background = [t.accent, t.strata[1], t.water[2], t.cloud, t.strata[0]][i % 5] === '#6a2a68' ? '#ffb7a0' : [t.accent, t.strata[1], t.water[2], t.cloud, t.strata[0]][i % 5]; b.innerHTML = `<b>${i + 1}</b><span>${L.name}</span><div class="dots">${dotsHtml(prog.dots[i] || 0)}</div>`; b.onclick = () => { audio(); start(i); }; s.lastChild.append(b); }); box.append(s); });
+  let now = null; CHAPTERS.forEach((c, k) => { const s = document.createElement('section'); const mine = LEVELS.map((L, i) => L.ch === k ? prog.dots[i] || 0 : -1).filter(d => d >= 0); s.className = 'chap'; s.innerHTML = `<h2>${c} <small>${mine.reduce((a, d) => a + d, 0)}/${mine.length * 3}</small></h2><div class="pages"></div>`; LEVELS.forEach((L, i) => { if (L.ch !== k) return; const b = document.createElement('button'), t = View.THEMES[k]; b.className = 'page'; b.disabled = !open(i); b.style.background = pale([t.accent, t.strata[1], t.water[2], t.cloud, t.strata[0]][i % 5]); if (open(i) && !prog.dots[i]) now = b; b.innerHTML = `<b>${i + 1}</b><span>${L.name}</span><div class="dots">${dotsHtml(prog.dots[i] || 0)}</div>`; b.onclick = () => { audio(); start(i); }; s.lastChild.append(b); }); box.append(s); });
+  if (now) { now.classList.add('now'); requestAnimationFrame(() => now.scrollIntoView({ block: 'center' })); }
 }
 
 /* ---------- الحساب ---------- */
@@ -86,9 +90,11 @@ function make(w) {
 /* ---------- لمس العالم ---------- */
 const stage = $('stage');
 stage.onpointerdown = e => {
-  audio(); if (screen !== 'play' || !sim || sim.dead || sim.won || down) return; stage.setPointerCapture(e.pointerId); if (drawing) { const q = View.atBoard(e.clientX, e.clientY); if (inside(q)) { down = { id: e.pointerId, board: 1 }; bs = { n: 1, q: [...q], l: q }; boardFlush(); } return; } const p = View.at(e.clientX, e.clientY); down = { id: e.pointerId, x: e.clientX, y: e.clientY, pan: View.view.pan, p };
+  audio(); if (screen !== 'play' || !sim || sim.dead || sim.won) return;
+  if (down) { if (down.grab && down.grab !== 'no' && e.pointerId !== down.id) { const x = Math.max(.6, Math.min(sim.L.w - .6, View.at(e.clientX, e.clientY).x)); online ? Party.act.walk(x) : sim.target = x; } return; }   /* إصبع يحمل، وإصبع ثانٍ يمشي */
+  stage.setPointerCapture(e.pointerId); if (drawing) { const q = View.atBoard(e.clientX, e.clientY); if (inside(q)) { down = { id: e.pointerId, board: 1 }; bs = { n: 1, q: [...q], l: q }; boardFlush(); } return; } const p = View.at(e.clientX, e.clientY); down = { id: e.pointerId, x: e.clientX, y: e.clientY, pan: View.view.pan, p };
   if (sim.L.board) return;
-  if (mode === 'hand') { const g = online ? Party.act.grab(p.x, p.y) : sim.grab(p.x, p.y); if (g) { down.grab = g.o || 'no'; tip(g.msg); if (g.o) stage.style.cursor = 'grabbing'; } }
+  if (mode === 'hand') { const g = online ? Party.act.grab(p.x, p.y) : sim.grab(p.x, p.y); if (g) { down.grab = g.o || 'no'; tip(g.msg); if (g.o) { stage.style.cursor = 'grabbing'; if (sim.L.carry) tip(e.pointerType === 'touch' ? 'أبقِ إصبعك عليه، والمس الأرض بإصبع ثانٍ لتمشي' : 'أبقه مرفوعًا بالفأرة، وامشِ بالأسهم', 5); } } }
   else if (mode === 'draw') stroke = [[p.x, p.y]]; else if (mode === 'write') { e.preventDefault(); openWord(p); down = null; }
   else { const r = online ? Party.act.erase(p.x, p.y) : sim.erase(p.x, p.y); if (r.msg) tip(r.msg); ink(); }
 };
@@ -110,7 +116,7 @@ addEventListener('keydown', e => { if (screen !== 'play') return; if (e.key === 
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 
 /* ---------- الحلقة ---------- */
-const DEATH = { crush: 'سُحقت تحت ثقل كبير!', fire: 'الورق والنار لا يجتمعان', water: 'ابتلّ الورق... الماء عميق هنا', fall: 'سقوط طويل جدًا', boom: 'كنت قريبًا من الانفجار!', spikes: 'رؤوس الأقلام حادّة', blob: 'التهمك مخلوق الحبر!', press: 'المكبس لا يرحم' };
+const DEATH = { crush: 'سُحقت تحت ثقل كبير!', fire: 'الورق والنار لا يجتمعان', water: 'ابتلّ الورق... الماء عميق هنا', fall: 'سقوط طويل جدًا', boom: 'كنت قريبًا من الانفجار!', spikes: 'رؤوس الأقلام حادّة', blob: 'التهمك مخلوق الحبر!', press: 'المكبس لا يرحم', beam: 'أحرقك الشعاع! لا يوقفه إلا شيء صلب' };
 function events(list) {
   for (const e of list || sim.events.splice(0)) {
     View.event(e); if (screen !== 'play') continue; if (SFX[e.type]) SFX[e.type](e);

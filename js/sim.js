@@ -31,6 +31,7 @@ const KINDS = {
   blob:     { r: .5,  d: 1.1, mat: 'blob', fr: .3, fixed: 1, soft: 1, noGrab: 1 },
   umbrella: { w: 2.1, h: .16, d: .05, mat: 'cloth', shield: 1, soft: 1, noGrab: 1 },
 };
+const GADGET = { fan: 2.4, belt: 6, portal: 1.2, beam: .4, crumble: 1.5 };
 const FLAMMABLE = { wood: 1, ice: 1, cloth: 0 };
 
 /* تبسيط الخطّ المرسوم */
@@ -120,12 +121,18 @@ class Sim {
       const g = { id: this.id++, kind: o.k, body, w: o.w, h: o.h, def: o, noGrab: 1, mat: 'metal', life: Infinity, ph: o.ph || 0, soft: 1 };
       body.setUserData(g); this.objs.push(g); return g;
     }
+    if (GADGET[o.k]) {                       // آلات الفصول المتأخّرة: تيّار، سير، باب، شعاع، ورق هشّ
+      const solid = o.k === 'belt' || o.k === 'crumble', w = o.w || GADGET[o.k], h = solid ? .3 : o.h || .3, body = this.world.createBody({ position: V(solid ? o.x + w / 2 : o.x, solid ? o.y - .15 : o.y) });
+      body.createFixture({ shape: new pl.Box(w / 2, h / 2), friction: .8, filterCategoryBits: solid ? C.GROUND : C.GHOST, filterMaskBits: solid ? 0xffff : 0 });
+      const g = { id: this.id++, kind: o.k, body, w, h, def: o, noGrab: 1, mat: 'paper', life: Infinity, soft: 1, gadget: 1, tag: o.tag };
+      body.setUserData(g); this.objs.push(g); return g;
+    }
     if (o.k === 'seesaw') {
       const g = this.add('plank', o.x, o.y + 1, { w: o.w, d: 1.2 }); g.preset = 1; g.noGrab = 1; g.noBurn = 1; g.seesaw = o; g.body.setAngle(o.a || 0);
       this.world.createJoint(new pl.RevoluteJoint({ enableLimit: true, lowerAngle: -.32, upperAngle: .32 }, this.ground, g.body, V(o.x, o.y + 1)));
       return g;
     }
-    const g = this.add(o.k, o.x, o.y, o); g.preset = 1; g.life = Infinity;
+    const g = this.add(o.k, o.x, o.y, o); g.preset = 1; g.life = Infinity; g.tag = o.tag;
     if (o.trap) { g.body.setType('static'); g.trap = o.trap; }
     if (o.fixed) g.body.setType('static');
     if (o.k === 'blob') { g.home = o.x; g.range = o.range || 3; g.see = o.see || 5; g.vx = 1; }
@@ -249,7 +256,7 @@ class Sim {
   grab(x, y, p = this.p) {
     if (p.dead || p.grabbed) return null;
     let o = this.L.grabPlayers ? this.ps.find(q => { const c = q.body.getPosition(); return q !== p && !q.dead && Math.abs(c.x - x) < .55 && Math.abs(c.y - y) < 1; }) : null;
-    if (!o) o = this.pick(x, y, o => !['gate', 'button', 'drop', 'umbrella', 'crusher', 'mover'].includes(o.kind));
+    if (!o) o = this.pick(x, y, o => !o.gadget && !['gate', 'button', 'drop', 'umbrella', 'crusher', 'mover'].includes(o.kind));
     if (!o) return null;
     if (!o.isPlayer) {
       if (o.kind === 'balloon') { if (o.on && o.on !== p && this.multi) return null; this.remove(o, 'pop'); return { msg: '' }; }
@@ -338,6 +345,7 @@ class Sim {
     for (const p of this.ps.slice()) if (!p.dead) this.stepPlayer(p, dt);
     this.machines(dt);
     this.forces(dt);
+    this.gadgets(dt);
     this.world.step(dt, 10, 6);
     const l = this.later; this.later = []; l.forEach(f => f());
     this.rules(dt);
@@ -375,9 +383,13 @@ class Sim {
       b.setGravityScale(0); const top = this.L.top || 8, vy = pos.y > top ? 0 : 1.7;
       b.applyForceToCenter(V(m * (dir * 2.3 - v.x) * 5, m * (vy - v.y) * 6), true); return;
     }
+    const fan = p.umbrella && this.objs.find(o => o.kind === 'fan' && Math.abs(pos.x - o.def.x) < o.w / 2 && feet > o.def.y - .2 && feet < o.def.y + o.def.h);
+    if (fan) {                                  // المظلّة تحمل صاحبها فوق التيّار
+      b.setGravityScale(0); const k = Math.min(1, (fan.def.y + fan.def.h - feet) / .8); b.applyForceToCenter(V(m * Math.max(-26, Math.min(26, (dir * P.speed - v.x) * 12)), m * (3.4 * k - v.y) * 9), true); p.fall = 0; return;
+    }
     const cap = (x, y, k) => { const l = Math.hypot(x, y); return l > k ? [x * k / l, y * k / l] : [x, y]; };
     if (gn && p.hop <= 0) {
-      const gv = gb.getLinearVelocityFromWorldPoint(gp), ice = p.ground && p.ground.mat === 'ice' && p.ground.kind === 'ice';
+      const gv = gb.getLinearVelocityFromWorldPoint(gp).clone(), belt = p.ground && p.ground.kind === 'belt' && (gv.x += p.ground.def.v), ice = p.ground && p.ground.mat === 'ice' && p.ground.kind === 'ice';
       const sp = dir * (this.L.speed || P.speed); b.setGravityScale(0);
       const [fx, fy] = cap((sp * gn.y + gv.x - v.x) / dt, (-sp * gn.x + gv.y - v.y) / dt, ice ? 8 : 48);
       b.applyForceToCenter(V(m * (fx - gn.x * 3), m * (fy - gn.y * 3)), true);
@@ -399,7 +411,36 @@ class Sim {
     }
     if (gn) { if (p.fall > 17.5) this.die('fall', p); else if (p.fall > 6) this.emit('land'); p.fall = 0; }
   }
+  // هل يقطع الشعاع هذا الجسد؟
+  burns(o, x, feet) { return o.on && Math.abs(o.def.x - x) < .42 && o.end < feet + 1.5 && o.def.y > feet; }
+  gadgets(dt) {
+    for (const o of this.objs) {
+      const d = o.def;
+      if (o.kind === 'beam') {
+        const was = o.on, k = d.T ? (this.t / d.T + (d.ph || 0)) % 1 : 0; o.on = !d.T || k < d.on; o.soon = d.T && !o.on && k > 1 - .5 / d.T;
+        const h = this.ray(d.x, d.y - .02, d.x, d.y - 30); o.end = h ? h.y : d.y - 30; if (d.T && o.on !== was) this.emit('zap', { on: o.on });
+        for (const p of this.ps) { const c = p.body.getPosition(); if (!p.dead && this.burns(o, c.x, c.y - P.hh)) this.later.push(() => this.die('beam', p)); }
+      }
+      if (o.kind === 'fan') for (const z of this.objs) if (z.body.isDynamic() && z.kind !== 'umbrella' && z.body.getMass() < 1.3) { const q = z.body.getPosition(), v = z.body.getLinearVelocity(); if (Math.abs(q.x - d.x) < o.w / 2 && q.y > d.y - .2 && q.y < d.y + d.h) z.body.applyForceToCenter(V(0, z.body.getMass() * (G + (3 - v.y) * 5)), true); }
+      if (o.kind === 'belt') for (let e = o.body.getContactList(); e; e = e.next) { const z = e.other.getUserData(); if (!z || z.isPlayer || !e.contact.isTouching() || !e.other.isDynamic() || this.held(z)) continue; const v = e.other.getLinearVelocity(); e.other.setAwake(true); e.other.setLinearVelocity(V(v.x + (d.v - v.x) * Math.min(1, dt * 9), v.y)); }
+      if (o.kind === 'crumble') {
+        if (o.left == null) { let m = 0; for (let e = o.body.getContactList(); e; e = e.next) if (e.contact.isTouching() && e.other.isDynamic() && e.other.getPosition().y > o.body.getPosition().y) m += e.other.getMass(); if (m > .9) { o.left = d.delay || .6; this.emit('crack', { x: d.x + o.w / 2, y: d.y }); } }
+        else if (o.left > 0 && (o.left -= dt) <= 0) { this.later.push(() => { if (o.gone) return; o.body.setType('dynamic'); o.body.setAwake(true); o.life = 1.4; }); }
+      }
+      if (o.kind === 'portal') {
+        const A = [d.x, d.y], B = [d.x2, d.y2];
+        const go = (z, body, tall) => {
+          const q = body.getPosition(), at = P2 => Math.abs(q.x - P2[0]) < .5 && Math.abs(q.y - P2[1]) < (tall ? .95 : .75), a = at(A), b = at(B); if (z.via === o) { if (Math.hypot(q.x - A[0], q.y - A[1]) > 1.35 && Math.hypot(q.x - B[0], q.y - B[1]) > 1.35) z.via = null; return; }
+          if (!a && !b) return; const T = a ? B : A; z.via = o;
+          this.later.push(() => { if (z.gone) return; for (const p of this.ps) if (p.grabbed && p.grabbed.o === z) this.release(p); const dx = T[0] - q.x, dy = T[1] - q.y; for (const y of tall ? [z.umbrella, z.balloon, z.keyObj] : []) if (y) { const c = y.body.getPosition(); y.body.setTransform(V(c.x + dx, c.y + dy), y.body.getAngle()); } body.setTransform(V(T[0], T[1]), body.getAngle()); if (tall) { z.target = null; z.fall = 0; } this.emit('port', { x: A[0], y: A[1], x2: B[0], y2: B[1] }); });
+        };
+        for (const p of this.ps) if (!p.dead) go(p, p.body, 1);
+        for (const z of this.objs) if (z.body.isDynamic() && !['umbrella', 'balloon', 'drop'].includes(z.kind) && !(z.kind === 'key' && z.on)) go(z, z.body);
+      }
+    }
+  }
   danger(x, feet, dir) {
+    for (const o of this.objs) if (o.kind === 'beam' && o.on && o.end < feet + 1.5 && o.def.y > feet) { const d = (o.def.x - x) * dir; if (d > 0 && d < 1.3) return true; }
     for (const o of this.objs) if (o.kind === 'flame' || o.kind === 'bomb' || o.kind === 'blob') { const q = o.body.getPosition(), d = (q.x - x) * dir; if (d > 0 && d < (o.kind === 'flame' ? 1.5 : 3) && Math.abs(q.y - feet) < 1.5) return true; }
     if (this.ray(x, feet + .9, x + dir * 1.25, feet + .9) || this.ray(x, feet + .3, x + dir * 1.25, feet + .3)) return false; // جدار أمامه لا هاوية
     const bad = ax => {

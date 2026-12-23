@@ -1,8 +1,9 @@
-// node test/monkey.js [محاولات] — لاعب عشوائيّ: كم مرّة ينجح بالصدفة؟ مقياس تقريبيّ للصعوبة وكاشف للطرق المختصرة
+// node test/monkey.js [محاولات] [من] [إلى] — لاعب عشوائيّ: كم مرّة ينجح بالصدفة؟ مقياس تقريبيّ للصعوبة وكاشف للطرق المختصرة
+require('../js/levels.js'); require('../js/levels2.js');
 const Sim = require('../js/sim.js'), { WORDS } = require('../js/words.js'), { LEVELS } = require('../js/levels.js');
-const N = +process.argv[2] || 60, only = +process.argv[3]; let seed = 11; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const N = +process.argv[2] || 60, only = +process.argv[3], to = +process.argv[4] || only; let seed = 11; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 LEVELS.forEach((L, i) => {
-  if (only && only !== i + 1) return; let win = 0, best = null;
+  if (only && (i + 1 < only || i + 1 > to)) return; let win = 0, best = null;
   for (let n = 0; n < N; n++) {
     const s = new Sim(L), log = []; const run = t => { for (let k = 0; k < t * 60 && !s.dead && !s.won; k++) s.step(); };
     run(.3);
