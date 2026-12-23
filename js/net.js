@@ -8,8 +8,8 @@
   const loadScript = u => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
   let sb = null, sbP = null;
   function getSb() {
-    if (!sbP) sbP = loadScript('lib/supabase.min.js')
-      .then(() => (sb = supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.key, { realtime: { params: { eventsPerSecond: 60 } } })))
+    if (!sbP) sbP = (G.supabase ? Promise.resolve() : loadScript('lib/supabase.min.js'))
+      .then(() => (sb = supabase.createClient(NET_CONFIG.url, NET_CONFIG.key, { auth: { storageKey: 'dounia_net', persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, realtime: { params: { eventsPerSecond: 60 } } })))
       .catch(e => { sbP = null; throw e; });
     return sbP;
   }
@@ -19,7 +19,7 @@
 
   // هل Supabase حيّ؟ وإلّا نتعارف عبر PeerJS
   let upP = null;
-  const sbUp = () => upP || (upP = Q.has('peer') ? Promise.resolve(false) : Promise.race([fetch(SUPABASE_CONFIG.url + '/auth/v1/health', { mode: 'no-cors', cache: 'no-store' }).then(() => true, () => false), new Promise(r => setTimeout(() => r(false), 4000))]));
+  const sbUp = () => upP || (upP = Q.has('peer') ? Promise.resolve(false) : Promise.race([fetch(NET_CONFIG.url + '/auth/v1/health', { mode: 'no-cors', cache: 'no-store' }).then(() => true, () => false), new Promise(r => setTimeout(() => r(false), 8000))]).then(v => { if (!v) upP = null; return v; }));
 
   // ناقل مشترك: أوّل من يدخل يحجز الاسم ويصير موزّعًا، والباقون يتّصلون به. إن خرج أعاد الباقون المحاولة
   class Bus {
